@@ -93,16 +93,21 @@ function runTask(task, cmd, args) {
   const dir = projectDir();
   if (!isProject(dir)) return { ok: false, error: 'Projekt modu nenalezen: ' + dir };
   if (procs[task]) return { ok: false, error: 'Už běží' };
-  const env = { ...process.env }; const jh = javaHome(); if (jh) { env.JAVA_HOME = jh; env.PATH = path.join(jh, 'bin') + path.delimiter + env.PATH; }
+  const env = { ...process.env }; const jh = javaHome();
+  if (jh) { // Windows calls the variable "Path": extend the existing key instead of adding a second one
+    const key = Object.keys(env).find(k => k.toUpperCase() === 'PATH') || 'PATH';
+    env.JAVA_HOME = jh; env[key] = path.join(jh, 'bin') + path.delimiter + (env[key] || ''); }
   const child = spawn(cmd, args, { cwd: dir, env, windowsHide: true, shell: false });
   procs[task] = child; let buf = '';
+  try { child.stdin.end(); } catch (e) {} // so a 'pause' at the end of a .bat never waits for a key
   const onData = d => { buf += d.toString('utf8'); const parts = buf.split(/\r?\n/); buf = parts.pop(); for (const l of parts) stream(task, l); };
   child.stdout.on('data', onData); child.stderr.on('data', onData);
   child.on('close', code => { if (buf) stream(task, buf); delete procs[task]; if (win && !win.isDestroyed()) win.webContents.send('dev-done', { task, code }); });
   child.on('error', err => { delete procs[task]; stream(task, 'ERROR ' + err.message); if (win && !win.isDestroyed()) win.webContents.send('dev-done', { task, code: -1 }); });
   return { ok: true };
 }
-const gradle = t => process.platform === 'win32' ? ['cmd.exe', ['/d', '/s', '/c', 'gradlew.bat ' + t + ' --console=plain']] : ['./gradlew', [t, '--console=plain']];
+const cmdExe = () => process.env.ComSpec || path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
+const gradle = t => process.platform === 'win32' ? [cmdExe(), ['/d', '/s', '/c', 'gradlew.bat ' + t + ' --console=plain']] : ['./gradlew', [t, '--console=plain']];
 ipcMain.handle('dev-status', () => {
   const dir = projectDir(), ok = isProject(dir), out = { dir, ok, java: javaHome(), running: Object.keys(procs) };
   if (!ok) return out;
@@ -122,12 +127,12 @@ ipcMain.handle('dev-pick', async () => {
 ipcMain.handle('dev-run', (_e, task) => {
   if (task === 'build') return runTask('build', ...gradle('build'));
   if (task === 'client') return runTask('client', ...gradle('runClient'));
-  if (task === 'mods') { const dir = projectDir(); const bat = path.join(dir, '4-download-mods.bat'); if (!fs.existsSync(bat)) return { ok: false, error: 'Chybí 4-download-mods.bat' }; return runTask('mods', 'cmd.exe', ['/d', '/s', '/c', '"' + bat + '"']); }
+  if (task === 'mods') { const dir = projectDir(); const bat = path.join(dir, '4-download-mods.bat'); if (!fs.existsSync(bat)) return { ok: false, error: 'Chybí 4-download-mods.bat' }; return runTask('mods', cmdExe(), ['/d', '/s', '/c', '"' + bat + '"']); }
   return { ok: false, error: 'Neznámá úloha' };
 });
 ipcMain.handle('dev-stop', (_e, task) => {
   const c = procs[task]; if (!c) return false;
-  if (process.platform === 'win32') execFile('taskkill', ['/pid', String(c.pid), '/T', '/F'], () => {}); else c.kill('SIGTERM');
+  if (process.platform === 'win32') execFile(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/pid', String(c.pid), '/T', '/F'], () => {}); else c.kill('SIGTERM');
   return true;
 });
 ipcMain.handle('dev-open', (_e, what) => { const dir = projectDir(); shell.openPath(what === 'logs' ? path.join(dir, 'logs') : dir); return true; });
