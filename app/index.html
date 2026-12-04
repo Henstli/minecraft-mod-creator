@@ -10,32 +10,34 @@
 <body>
 <div id="stage"><canvas id="gl"></canvas></div>
 
-<div id="mapView" hidden><canvas id="map" width="640" height="640"></canvas></div>
-<aside id="layers" class="glass" hidden aria-label="Vrstvy mapy">
-  <h2>Vrstvy</h2>
-  <label class="chk"><input type="radio" name="layer" value="biomy" checked> Biomy a barvy</label>
-  <label class="chk"><input type="radio" name="layer" value="vyska"> Výška terénu</label>
-  <label class="chk"><input type="radio" name="layer" value="porost"> Hustota porostu</label>
+<div id="mapView" hidden><canvas id="map"></canvas><canvas id="mapOv"></canvas></div>
+<div id="mapModes" class="glass" hidden role="toolbar" aria-label="Vrstvy mapy">
+  <div class="seg2" id="layerSeg"><button data-layer="povrch">Povrch</button><button data-layer="biomy">Biomy</button><button data-layer="vyska">Výška</button><button data-layer="porost">Porost</button></div>
+  <span class="vsep"></span>
+  <button class="tog" id="lyPeople" aria-pressed="true">Lidé</button><button class="tog" id="lySaved" aria-pressed="true">Uložená místa</button><button class="tog" id="lyReports" aria-pressed="true">Hlášení</button>
+</div>
+<aside id="layers" class="glass" hidden aria-label="Legenda a uložená místa">
+  <h2 id="legendT">Legenda</h2><div class="leg" id="legend"></div>
   <div style="height:1px;background:var(--line)"></div>
-  <label class="chk"><input type="checkbox" id="lyPeople" checked> Pozorovatelé</label>
-  <label class="chk"><input type="checkbox" id="lySaved" checked> Uložená místa</label>
-  <label class="chk"><input type="checkbox" id="lyChunks"> Mřížka chunků</label>
-  <div style="height:1px;background:var(--line)"></div>
-  <span class="lbl">Biomy na této planetě</span>
-  <div class="leg" id="legend"></div>
+  <h2>Uložená místa <span class="muted" id="placesCount" style="font:500 13px Inter,sans-serif"></span></h2>
+  <div class="places" id="places"></div>
 </aside>
 <div id="zoomBox" hidden>
   <button class="btn ico glass" id="zIn" aria-label="Přiblížit">+</button>
   <button class="btn ico glass" id="zOut" aria-label="Oddálit">−</button>
-  <button class="btn ico glass" id="zMe" aria-label="Na můj výřez">◎</button>
+  <button class="btn ico glass" id="zMe" aria-label="Zpět na můj výřez">◎</button>
 </div>
-<div id="mapBar" class="glass" hidden><span id="mapInfo">Klikni na mapu</span><span style="width:1px;height:24px;background:var(--line)"></span>
-  <button class="btn pri" id="mGo">Ukázat ve 3D</button><button class="btn" id="mSave">Uložit místo</button><button class="btn" id="mTp">Kopírovat /tp</button></div>
+<div id="mapBar" class="glass" hidden><span id="mapInfo">Klikni na místo · táhni pro posun · kolečkem přibliž</span>
+  <span id="mapActs" hidden style="display:flex;gap:8px;align-items:center"><span style="width:1px;height:24px;background:var(--line)"></span><button class="btn pri" id="mGo">Ukázat ve 3D</button><button class="btn" id="mSave">Uložit místo</button><button class="btn" id="mTp">Kopírovat /tp</button></span>
+  <form id="mSaveForm" hidden style="display:flex;gap:8px;align-items:center"><input class="inp" id="mName" maxlength="60" placeholder="Název místa, např. rozbitý sloup" aria-label="Název místa" style="width:280px"><button class="btn pri" type="submit">Uložit</button><button class="btn" type="button" id="mCancel">Zrušit</button></form>
+</div>
 <div id="mapScale" class="glass" hidden></div>
 
-<section id="teamView" hidden aria-label="Tým a úkoly">
+
+
+<section id="teamView" hidden aria-label="Hlášení">
   <div style="display:flex;flex-direction:column;gap:12px;min-height:0">
-    <div style="display:flex;align-items:center;gap:12px"><h1 style="font-size:24px">Úkoly týmu</h1><span class="muted" style="font-size:13px">Hlášení z aplikace se sem řadí samy</span>
+    <div style="display:flex;align-items:center;gap:12px"><h1 style="font-size:24px">Hlášení</h1><span class="muted" style="font-size:13px">Co jste nahlásili a jak daleko je oprava</span>
       <span class="right"><label class="chk"><input type="checkbox" id="onlyMine"> Jen moje</label><button class="btn cy" id="newReport2">Nové hlášení</button></span></div>
     <div class="board" id="board"></div>
   </div>
@@ -47,11 +49,11 @@
   <nav class="tabs glass" aria-label="Režim">
     <button class="on" data-tab="explore">Průzkum</button>
     <button data-tab="map">Mapa</button>
-    <button data-tab="team">Tým</button>
+    <button data-tab="team">Hlášení <span class="badge" id="repBadge" hidden></span></button>
     <button disabled title="Připravujeme">Vývoj</button>
     <button disabled title="Připravujeme">Obsah</button>
   </nav>
-  <label class="cmd glass"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+  <label class="cmd glass" id="cmdBox"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
     <input id="cmd" aria-label="Příkaz" placeholder="Seed, „toxic“, „krátery“, „noc“, „mapa“…" autocomplete="off" spellcheck="false"><span class="kbd">Ctrl K</span></label>
   <div class="right">
     <span class="pill glass" id="followPill" hidden><span id="followTxt"></span><button class="btn" style="height:26px;padding:0 8px;font-size:12px" id="stopFollow">Přestat</button></span>
@@ -73,7 +75,7 @@
     <button class="btn big pri" id="nextPl">Další planeta</button>
     <button class="btn big" id="savePl">Uložit</button>
     <button class="btn big" id="toMap">Mapa</button>
-    <button class="btn big ico" id="dayNight" aria-label="Den / noc"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg></button>
+    <button class="btn big" id="dayNight" aria-label="Přepnout den a noc"></button>
     <button class="btn big" id="openDrawer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Nastavení</button>
   </div>
 </section>

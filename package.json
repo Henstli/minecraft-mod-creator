@@ -1,7 +1,7 @@
 {
   "name": "minecraft-mod-creator",
   "productName": "MOD - Minecraft MOD Creator",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "MOD - Minecraft MOD Creator: tools for the Nomad modpack, starting with a live planet scanner.",
   "main": "main.js",
   "author": "Henstli",

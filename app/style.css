@@ -31,13 +31,13 @@ header{position:fixed;left:20px;right:20px;top:16px;display:flex;align-items:cen
 .kbd{font-size:12px;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.1)}
 .right{margin-left:auto;display:flex;align-items:center;gap:8px}
 .avs{display:flex;align-items:center}
-.av{width:34px;height:34px;border-radius:50%;border:2px solid #0B0E14;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#0B0E14;margin-left:-10px;position:relative}
+.av{width:30px;height:30px;border-radius:50%;border:2px solid #0B0E14;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#0B0E14;margin-left:-10px;position:relative}
 .av:first-child{margin-left:0}
 .av.follow{outline:3px solid var(--cyan)}
-.pill{height:34px;padding:0 12px;border-radius:99px;font-size:13px;display:inline-flex;align-items:center;gap:8px}
+.pill{height:44px;padding:0 16px 0 12px;border-radius:99px;font-size:13px;display:inline-flex;align-items:center;gap:10px}
 .dot{width:9px;height:9px;border-radius:50%;background:#59606f}.dot.on{background:var(--green);box-shadow:0 0 0 3px #43e08a33}
 /* discovery HUD */
-#hud{position:fixed;left:32px;bottom:28px;width:min(540px,calc(100vw - 480px));display:flex;flex-direction:column;gap:12px;z-index:4}
+#hud{position:fixed;left:32px;bottom:28px;width:min(640px,calc(100vw - 460px));display:flex;flex-direction:column;gap:12px;z-index:4}
 #hudKicker{align-self:flex-start;font-size:13px;color:var(--acc);font-weight:600;background:var(--panel);padding:4px 10px;border-radius:99px}
 #hudName{font:700 clamp(38px,4.4vw,60px)/1 "Space Grotesk",sans-serif;text-shadow:0 2px 14px rgba(0,0,0,.45)}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -79,14 +79,29 @@ input[type=range]{width:100%;accent-color:var(--acc);height:26px}
 .sv .t{display:flex;gap:8px;align-items:center}.sv .t b{flex:1;font-weight:600;font-size:14px}
 .sv input{height:38px;font-size:15px}
 /* map */
-#mapView{position:fixed;inset:0;background:#05070c;display:grid;place-items:center;z-index:3}
-#map{image-rendering:pixelated;max-width:calc(100vw - 40px);max-height:calc(100vh - 40px);cursor:crosshair;border-radius:6px}
-#layers{position:fixed;left:20px;top:80px;width:260px;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;z-index:4;font-size:14px}
+#mapView{position:fixed;inset:0;background:#05070c;z-index:3;overflow:hidden;cursor:grab}
+#mapView.drag{cursor:grabbing}
+#map{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;transform-origin:0 0}
+#mapOv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#mapModes{position:fixed;left:50%;top:76px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px;border-radius:14px;z-index:4}
+.seg2{display:flex;gap:2px}.seg2 button{height:36px;padding:0 14px;border-radius:9px;font-size:14px}.seg2 button.on{background:var(--acc);color:#0B0E14;font-weight:600}
+.vsep{width:1px;height:24px;background:var(--line);margin:0 2px}
+.tog{height:36px;padding:0 12px;border-radius:9px;font-size:14px;color:var(--dim);display:inline-flex;align-items:center;gap:6px}
+.tog::before{content:"";width:8px;height:8px;border-radius:50%;background:#59606f}
+.tog[aria-pressed=true]{color:var(--ink);background:var(--soft)}.tog[aria-pressed=true]::before{background:var(--acc)}
+#layers{position:fixed;left:20px;top:76px;width:280px;max-height:calc(100vh - 170px);overflow-y:auto;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;z-index:4;font-size:14px}
 #layers h2{font-size:16px}
 .leg{display:flex;flex-direction:column;gap:6px;font-size:13px}.leg span{display:flex;gap:8px;align-items:center}.leg i{width:14px;height:14px;border-radius:4px;flex:none}
-#zoomBox{position:fixed;right:20px;top:80px;display:flex;flex-direction:column;gap:8px;z-index:4}
-#mapBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:14px;z-index:4;font-size:14px}
+.places{display:flex;flex-direction:column;gap:6px}
+.place{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
+.place .pt{display:flex;gap:8px;align-items:center;text-align:left;width:100%}.place .pt b{flex:1;font-weight:500}
+.place .pt i{width:10px;height:10px;transform:rotate(45deg);background:var(--acc);flex:none}
+.place .pa{display:flex;gap:6px}.place .pa button{height:30px;padding:0 10px;border-radius:8px;background:var(--soft);font-size:12px}
+.place.sel{border-color:var(--acc);background:rgba(255,180,84,.08)}
+#zoomBox{position:fixed;right:20px;top:76px;display:flex;flex-direction:column;gap:8px;z-index:4}
+#mapBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:14px;z-index:4;font-size:14px;white-space:nowrap}
 #mapScale{position:fixed;right:20px;bottom:22px;font-size:12px;padding:6px 10px;border-radius:8px;z-index:4}
+#cmdBox.float{position:fixed;left:50%;top:80px;transform:translateX(-50%);width:min(560px,90vw);z-index:12;box-shadow:0 20px 50px rgba(0,0,0,.5)}
 /* team board */
 #teamView{position:fixed;inset:0;padding:80px 20px 20px;background:radial-gradient(ellipse at 20% 0%,#1b2a4a 0%,#0B0E14 60%);display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;z-index:4}
 #teamView>div{min-height:0}
@@ -98,6 +113,11 @@ input[type=range]{width:100%;accent-color:var(--acc);height:26px}
 .tc img{width:100%;height:84px;object-fit:cover;border-radius:8px}
 .tag{font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px}
 .feed{border-radius:16px;background:rgba(10,12,18,.85);border:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.badge{display:inline-flex;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--red);color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-left:4px}
+.tabs button.on .badge{background:#0B0E14;color:var(--acc)}
+.colm .why{font-size:12px;color:var(--dim);margin-top:-6px;line-height:1.35}
+.steps{display:flex;gap:4px}.steps i{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.12)}.steps i.on{background:var(--acc)}
+.tcacts{display:flex;gap:6px}.tcacts button{flex:1;height:34px;border-radius:8px;font-size:13px;font-weight:600}
 /* report overlay */
 #report{position:fixed;inset:0;z-index:20;background:#05070c;display:grid;grid-template-columns:minmax(0,1fr) 420px}
 #shotWrap{position:relative;display:grid;place-items:center;padding:20px 20px 90px}
