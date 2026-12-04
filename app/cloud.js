@@ -159,11 +159,20 @@
     const t = document.getElementById('upd');
     if (!window.nomadApp) return;
     const v = await window.nomadApp.version(); document.getElementById('ver').textContent = 'verze ' + v;
+    const btn = document.getElementById('updBtn'); btn.hidden = false;
+    let st = 'idle';
+    const label = { idle: 'Zkontrolovat aktualizace', checking: 'Hledám aktualizace…', latest: 'Máš nejnovější verzi ✓', downloading: 'Stahuji verzi ' , progress: 'Stahuji… ', ready: 'Nainstalovat a restartovat', error: 'Nejde ověřit – zkusit znovu', dev: 'Ve vývojové verzi se neaktualizuje' };
     window.nomadApp.onUpdate(({ state, info }) => {
-      const m = { checking: 'Hledám aktualizace…', downloading: 'Stahuji verzi ' + info + '…', progress: 'Stahuji aktualizaci… ' + info + ' %', latest: '', error: '', ready: 'Verze ' + info + ' je připravená' }[state];
+      st = state;
+      btn.textContent = state === 'downloading' ? label.downloading + info + '…' : state === 'progress' ? label.progress + info + ' %' : (label[state] || label.idle);
+      btn.classList.toggle('on', state === 'ready');
+      btn.disabled = ['checking', 'downloading', 'progress'].includes(state);
+      if (state === 'latest' || state === 'error') setTimeout(() => { if (st === state) { btn.textContent = label.idle; st = 'idle'; } }, 4000);
+      const m = { downloading: 'Stahuji verzi ' + info + '…', progress: 'Stahuji aktualizaci… ' + info + ' %', ready: 'Verze ' + info + ' je připravená' }[state];
       t.hidden = !m; t.querySelector('span').textContent = m || '';
       t.querySelector('button').hidden = state !== 'ready';
     });
+    btn.onclick = () => { if (st === 'ready') window.nomadApp.restart(); else window.nomadApp.check(); };
     t.querySelector('button').onclick = () => window.nomadApp.restart();
   });
 })();

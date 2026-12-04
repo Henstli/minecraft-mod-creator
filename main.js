@@ -45,5 +45,9 @@ app.whenReady().then(() => {
   }
 });
 ipcMain.handle('version', () => app.getVersion());
-ipcMain.on('restart', () => autoUpdater.quitAndInstall());
+ipcMain.on('restart', () => autoUpdater.quitAndInstall(true, true)); // silent install, then start again
+ipcMain.on('check', () => {
+  if (!app.isPackaged) { send('dev'); return; }
+  autoUpdater.checkForUpdates().catch(() => send('error'));
+});
 app.on('window-all-closed', () => app.quit());
