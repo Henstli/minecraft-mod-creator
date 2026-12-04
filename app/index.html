@@ -46,8 +46,15 @@
 
 <section id="devView" class="pageview" hidden aria-label="Vývoj modu">
   <div class="devcol">
+    <section class="card2" id="syncCard"><div class="ch"><h2>Společný projekt</h2><span class="stdot" id="syncDot"></span></div>
+      <p class="state" id="syncState">Zjišťuji…</p>
+      <ul class="news" id="syncNews" hidden></ul>
+      <div class="inrow"><button class="btn pri" id="syncPull" style="flex:1">Stáhnout novinky</button><button class="btn pri" id="syncClone" style="flex:1" hidden>Stáhnout projekt</button></div>
+      <p class="muted small" id="syncMine" hidden></p>
+      <div id="syncConf" hidden><p class="muted small" id="syncConfT"></p><button class="btn" id="syncForce">Přepsat je verzí ze společného projektu</button></div></section>
     <section class="card2"><div class="ch"><h2>Mod Nomad</h2><span class="stdot" id="buildDot"></span></div>
       <div class="kv"><span>Sestavení</span><b id="dvBuild">–</b><span>Poslední změna kódu</span><b id="dvEdit">–</b><span>Java</span><b id="dvJava">–</b></div>
+      <button class="btn cy" id="dvJavaBtn" hidden>Nainstalovat Javu 21</button>
       <div class="inrow"><button class="btn pri" id="dvBuildBtn" style="flex:1">Sestavit</button><button class="btn" id="dvOpen" style="flex:1">Otevřít složku</button></div></section>
     <section class="card2"><div class="ch"><h2>Minecraft</h2><span class="stdot" id="mcDot"></span></div>
       <p class="state" id="mcState">Neběží</p>

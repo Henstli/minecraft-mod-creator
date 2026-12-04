@@ -57,7 +57,7 @@ ipcMain.handle('copy-image', (_e, dataUrl, text) => {
 });
 // last lines of the newest Minecraft log of the Nomad project, if it is recent
 ipcMain.handle('log-tail', () => {
-  const base = path.join(os.homedir(), 'source', 'nomad');
+  const base = projectDir();
   const files = [path.join(base, 'logs', 'run-client.log'), path.join(base, 'runs', 'client', 'logs', 'latest.log'), path.join(base, 'run', 'logs', 'latest.log')];
   let best = null;
   for (const f of files) { try { const st = fs.statSync(f); if (!best || st.mtimeMs > best.t) best = { f, t: st.mtimeMs }; } catch (e) {} }
@@ -89,9 +89,9 @@ function javaHome() {
 }
 const procs = {}; // task -> child process
 function stream(task, line) { if (win && !win.isDestroyed()) win.webContents.send('dev-line', { task, line }); }
-function runTask(task, cmd, args) {
-  const dir = projectDir();
-  if (!isProject(dir)) return { ok: false, error: 'Projekt modu nenalezen: ' + dir };
+function runTask(task, cmd, args, cwd) {
+  const dir = cwd || projectDir();
+  if (!cwd && !isProject(dir)) return { ok: false, error: 'Projekt modu nenalezen: ' + dir };
   if (procs[task]) return { ok: false, error: 'Už běží' };
   const env = { ...process.env }; const jh = javaHome();
   if (jh) { // Windows calls the variable "Path": extend the existing key instead of adding a second one
@@ -150,5 +150,145 @@ ipcMain.handle('content-save-biome', (_e, arch, name, json) => {
   if (!/^[a-z0-9_]+$/.test(arch) || !/^[a-z0-9_]+$/.test(name)) return { error: 'Neplatný název' };
   const file = path.join(biomeRoot(), arch, name + '.json');
   if (!fs.existsSync(file)) return { error: 'Soubor neexistuje' };
-  try { fs.writeFileSync(file, JSON.stringify(json, null, 2) + '\n'); return { ok: true }; } catch (e) { return { error: e.message }; }
+  const rel = 'src/main/resources/data/nomad/worldgen/biome/' + arch + '/' + name + '.json', text = JSON.stringify(json, null, 2) + '\n';
+  try { fs.writeFileSync(file, text); const base = markOwn(rel); return { ok: true, path: rel, content: text, base }; } catch (e) { return { error: e.message }; }
+});
+
+// ---------------------------------------------------------------- shared project: sync with github.com/Henstli/nomad-mod
+// The repository is the source of truth. Files are compared by their git blob hash, so only changed files are downloaded.
+// A file the user changed locally is never overwritten silently: it is reported as a conflict (or as "mine" when it is
+// an edit made in this app that waits for Claude to write it into the repository).
+const crypto = require('crypto');
+const https = require('https');
+const REPO = 'Henstli/nomad-mod';
+const SAFE_PATH = p => typeof p === 'string' && /^[A-Za-z0-9_.\-/]+$/.test(p) && !p.split('/').some(s => s === '..' || s === '' || s === '.git') && !p.startsWith('/');
+function httpGet(url, headers = {}, depth = 0) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { 'User-Agent': 'MOD-Minecraft-MOD-Creator', ...headers }, timeout: 30000 }, res => {
+      if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location && depth < 5) { res.resume(); return resolve(httpGet(new URL(res.headers.location, url).toString(), headers, depth + 1)); }
+      const chunks = []; res.on('data', c => chunks.push(c)); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
+    req.on('timeout', () => req.destroy(new Error('Vypršel čas spojení')));
+    req.on('error', reject);
+  });
+}
+const apiCache = {}; // url -> { etag, json }  (a 304 answer does not count against GitHub's hourly limit)
+async function gh(pathname) {
+  const url = 'https://api.github.com/repos/' + REPO + pathname, c = apiCache[url];
+  const r = await httpGet(url, { Accept: 'application/vnd.github+json', ...(c ? { 'If-None-Match': c.etag } : {}) });
+  if (r.status === 304 && c) return c.json;
+  if (r.status === 403 || r.status === 429) throw new Error('GitHub teď odmítá dotazy (limit) – zkus to za chvíli');
+  if (r.status !== 200) throw new Error('GitHub odpověděl ' + r.status);
+  const json = JSON.parse(r.body.toString('utf8'));
+  if (r.headers.etag) apiCache[url] = { etag: r.headers.etag, json };
+  return json;
+}
+const blobSha = buf => crypto.createHash('sha1').update('blob ' + buf.length + '\0').update(buf).digest('hex');
+const localSha = file => { try { return blobSha(fs.readFileSync(file)); } catch (e) { return null; } };
+const manFile = dir => path.join(dir, '.mod-sync.json');
+function readMan(dir) { try { const m = JSON.parse(fs.readFileSync(manFile(dir), 'utf8')); return { commit: m.commit || '', files: m.files || {}, own: m.own || {} }; } catch (e) { return { commit: '', files: {}, own: {} }; } }
+function writeMan(dir, m) { fs.writeFileSync(manFile(dir), JSON.stringify(m, null, 1)); }
+const toLocal = (dir, p) => path.join(dir, ...p.split('/'));
+
+async function remoteState() {
+  const head = await gh('/commits/main');
+  const tree = await gh('/git/trees/' + head.commit.tree.sha + '?recursive=1');
+  const files = {};
+  for (const e of tree.tree || []) if (e.type === 'blob' && e.mode !== '120000' && SAFE_PATH(e.path)) files[e.path] = e.sha;
+  return { commit: head.sha, message: head.commit.message.split('\n')[0], date: head.commit.committer.date, files };
+}
+function plan(dir, remote, man) {
+  const out = { add: [], update: [], remove: [], conflict: [], mine: [], same: 0 };
+  for (const [p, rs] of Object.entries(remote.files)) {
+    const ls = localSha(toLocal(dir, p)), ms = man.files[p];
+    if (ls === rs) { out.same++; continue; }
+    if (ls === null) out.add.push(p);
+    else if (ms && ls === ms) out.update.push(p);
+    else if (man.own[p]) out.mine.push(p);
+    else out.conflict.push(p);
+  }
+  for (const [p, ms] of Object.entries(man.files)) if (!(p in remote.files)) {
+    const ls = localSha(toLocal(dir, p));
+    if (ls === null) continue;
+    if (ls === ms) out.remove.push(p); else if (!man.own[p]) out.conflict.push(p);
+  }
+  return out;
+}
+async function newsSince(from, to) {
+  if (!from || from === to) return [];
+  try { const c = await gh('/compare/' + from + '...' + to); return (c.commits || []).reverse().slice(0, 15).map(x => ({ msg: x.commit.message.split('\n')[0], date: x.commit.committer.date })); } catch (e) { return []; }
+}
+const synced = dir => isProject(dir) || fs.existsSync(manFile(dir));
+ipcMain.handle('sync-status', async () => {
+  const dir = projectDir(), ok = synced(dir);
+  try {
+    const remote = await remoteState();
+    if (!ok) return { ok: false, dir, remote: { commit: remote.commit, message: remote.message, date: remote.date } };
+    const man = readMan(dir), p = plan(dir, remote, man);
+    // files that already match the repository are remembered as synced (and stop being "mine" once Claude wrote them)
+    let changed = false;
+    for (const [f, rs] of Object.entries(remote.files)) if (localSha(toLocal(dir, f)) === rs && (man.files[f] !== rs || man.own[f])) { man.files[f] = rs; delete man.own[f]; changed = true; }
+    const behind = p.add.length + p.update.length + p.remove.length;
+    if (!behind && man.commit !== remote.commit) { man.commit = remote.commit; changed = true; }
+    if (changed) writeMan(dir, man);
+    return { ok: true, dir, remote: { commit: remote.commit, message: remote.message, date: remote.date }, behind, add: p.add.length, update: p.update.length, remove: p.remove.length,
+      conflict: p.conflict, mine: p.mine, news: behind ? await newsSince(man.commit, remote.commit) : [] };
+  } catch (e) { return { ok, dir, error: e.message }; }
+});
+let syncing = false;
+async function applySync(dir, force) {
+  const remote = await remoteState(), man = readMan(dir), p = plan(dir, remote, man);
+  const get = [...p.add, ...p.update, ...(force ? p.conflict.filter(f => f in remote.files) : [])];
+  let done = 0;
+  for (const f of get) {
+    const url = 'https://raw.githubusercontent.com/' + REPO + '/' + remote.commit + '/' + f.split('/').map(encodeURIComponent).join('/');
+    const r = await httpGet(url);
+    if (r.status !== 200) throw new Error('Soubor ' + f + ' nejde stáhnout (' + r.status + ')');
+    if (blobSha(r.body) !== remote.files[f]) throw new Error('Soubor ' + f + ' se stáhl poškozený');
+    const target = toLocal(dir, f), tmp = target + '.mod-tmp';
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(tmp, r.body); fs.renameSync(tmp, target);
+    if (f === 'gradlew') try { fs.chmodSync(target, 0o755); } catch (e) {}
+    man.files[f] = remote.files[f]; delete man.own[f];
+    stream('sync', '↓ ' + f); done++;
+    if (win && !win.isDestroyed()) win.webContents.send('sync-progress', { done, total: get.length });
+  }
+  const removed = [...p.remove, ...(force ? p.conflict.filter(f => !(f in remote.files)) : [])];
+  for (const f of removed) { try { fs.unlinkSync(toLocal(dir, f)); stream('sync', '✕ ' + f); } catch (e) {} delete man.files[f]; delete man.own[f]; }
+  for (const [f, rs] of Object.entries(remote.files)) if (localSha(toLocal(dir, f)) === rs) man.files[f] = rs;
+  const left = force ? [] : p.conflict;
+  man.commit = remote.commit; writeMan(dir, man);
+  return { ok: true, downloaded: done, removed: removed.length, kept: left, mine: p.mine, message: remote.message };
+}
+ipcMain.handle('sync-pull', async (_e, force) => {
+  const dir = projectDir();
+  if (!synced(dir)) return { ok: false, error: 'Projekt modu nenalezen: ' + dir };
+  if (procs.client || procs.build) return { ok: false, error: 'Nejdřív zastav Minecraft / sestavení' };
+  if (syncing) return { ok: false, error: 'Už stahuji' };
+  syncing = true;
+  try { return await applySync(dir, !!force); } catch (e) { return { ok: false, error: e.message }; } finally { syncing = false; }
+});
+// friend's first time: download the whole project into <chosen folder>\nomad
+ipcMain.handle('sync-clone', async () => {
+  if (syncing) return { ok: false, error: 'Už stahuji' };
+  const r = await dialog.showOpenDialog(win, { title: 'Kam stáhnout projekt? (vytvoří se v ní složka „nomad“)', defaultPath: path.join(os.homedir(), 'source'), properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  let dir = r.filePaths[0];
+  if (!isProject(dir)) {
+    dir = path.basename(dir).toLowerCase() === 'nomad' ? dir : path.join(dir, 'nomad');
+    if (fs.existsSync(dir) && fs.readdirSync(dir).length && !isProject(dir)) return { ok: false, error: 'Složka ' + dir + ' už existuje a není to projekt modu' };
+  }
+  fs.mkdirSync(dir, { recursive: true });
+  syncing = true;
+  try { const res = await applySync(dir, false); setCfg({ project: dir }); return { ...res, dir }; }
+  catch (e) { return { ok: false, error: e.message }; } finally { syncing = false; }
+});
+// an edit made in this app (biome editor): remember it as "mine" so a pull never overwrites it
+function markOwn(rel) { const dir = projectDir(), m = readMan(dir); m.own[rel] = true; writeMan(dir, m); return m.files[rel] || ''; }
+
+// Java 21 (Eclipse Temurin) through winget – Windows asks for permission once
+ipcMain.handle('java-install', () => {
+  if (process.platform !== 'win32') return { ok: false, error: 'Jen na Windows' };
+  if (javaHome()) return { ok: false, error: 'Java 21 už je nainstalovaná' };
+  return runTask('java', cmdExe(), ['/d', '/s', '/c', 'winget install --id EclipseAdoptium.Temurin.21.JDK -e --accept-source-agreements --accept-package-agreements'], os.homedir());
 });

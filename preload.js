@@ -15,5 +15,10 @@ contextBridge.exposeInMainWorld('nomadApp', {
   onDevLine: fn => ipcRenderer.on('dev-line', (_e, d) => fn(d)),
   onDevDone: fn => ipcRenderer.on('dev-done', (_e, d) => fn(d)),
   biomes: () => ipcRenderer.invoke('content-biomes'),
-  saveBiome: (arch, name, json) => ipcRenderer.invoke('content-save-biome', arch, name, json)
+  saveBiome: (arch, name, json) => ipcRenderer.invoke('content-save-biome', arch, name, json),
+  syncStatus: () => ipcRenderer.invoke('sync-status'),
+  syncPull: force => ipcRenderer.invoke('sync-pull', !!force),
+  syncClone: () => ipcRenderer.invoke('sync-clone'),
+  onSyncProgress: fn => ipcRenderer.on('sync-progress', (_e, d) => fn(d)),
+  javaInstall: () => ipcRenderer.invoke('java-install')
 });

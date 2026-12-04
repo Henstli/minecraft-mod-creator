@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id),app=window.nomadApp,M=()=>window.MOD,esc=s=>M().esc(s);
 const when=t=>{if(!t)return '–';const d=(Date.now()-t)/60000;return d<1?'teď':d<60?'před '+Math.round(d)+' min':d<1440?'před '+Math.round(d/60)+' h':new Date(t).toLocaleDateString('cs-CZ');};
 // ---------------------------------------------------------------- Vývoj
-const LOG=[],MAXLOG=6000;let filter='all',q='',nErr=0,nWarn=0,crash=null,buildState=null,mcState='idle',renderT=0;
+let javaRun=false;const LOG=[],MAXLOG=6000;let filter='all',q='',nErr=0,nWarn=0,crash=null,buildState=null,mcState='idle',renderT=0;
 function cls(l){if(/\b(ERROR|FATAL|SEVERE)\b|Exception|^\s+at |Caused by|FAILURE|error:/.test(l))return 'e';if(/\bWARN(ING)?\b/.test(l))return 'w';if(/nomad/i.test(l))return 'n';return 'i';}
 const CRASH=[[/Feature order cycle/i,'Smyčka v pořadí featur biomu','Některý biom má featury v jiném pořadí než ostatní – musím srovnat pořadí.'],
  [/OutOfMemoryError/i,'Hře došla paměť','Je potřeba zvýšit paměť pro Minecraft.'],
@@ -29,7 +29,7 @@ window.devLogTail=()=>LOG.slice(-200).map(x=>x.l).join('\n');
 async function refreshStatus(){if(!app?.devStatus){$('dvDir').textContent='Vývoj funguje jen v nainstalované aplikaci.';return;}
  const s=await app.devStatus();$('dvDir').textContent=s.ok?'Projekt: '+s.dir:'Projekt modu nenalezen ('+s.dir+'). Vyber složku, kde je build.gradle.';
  $('dvBuild').textContent=buildState==='run'?'Sestavuji…':buildState==='bad'?'Selhalo':s.lastBuild?'Úspěšné · '+when(s.lastBuild):'Zatím ne';
- $('dvEdit').textContent=when(s.lastEdit);$('dvJava').textContent=s.java?'Java 21 ✓':'Nenalezena';
+ $('dvEdit').textContent=when(s.lastEdit);$('dvJava').textContent=s.java?'Java 21 ✓':'Nenalezena';$('dvJavaBtn').hidden=!!s.java||javaRun;
  $('dvMods').textContent=s.mods??'–';$('dvModList').textContent=s.modList??'–';$('dvModProb').textContent=s.modProblems?.length?s.modProblems.length:'Žádné';
  $('modDot').className='stdot '+(s.modProblems?.length?'bad':s.mods?'ok':'');
  $('buildDot').className='stdot '+(buildState==='run'?'run':buildState==='bad'?'bad':s.lastBuild?'ok':'');
@@ -44,6 +44,7 @@ $('dvBuildBtn').onclick=async()=>{if(await start('build')){buildState='run';refr
 $('dvRun').onclick=async()=>{if(await start('client')){mcState='starting';devUi();}};
 $('dvStop').onclick=()=>app.devStop('client');
 $('dvModsBtn').onclick=()=>start('mods');
+$('dvJavaBtn').onclick=async()=>{const r=await app.javaInstall();if(!r.ok)return M().toast(r.error);javaRun=true;$('dvJavaBtn').hidden=true;addLine('java','▶ Instaluji Javu 21… Když se Windows zeptá, jestli povolit změny, klikni Ano.');};
 $('dvOpen').onclick=()=>app.devOpen('project');
 $('dvPick').onclick=async()=>{const r=await app.devPick();if(r?.error)M().toast(r.error);else if(r)refreshStatus();};
 $('dvTpCopy').onclick=()=>M().copy($('dvTp').textContent);
@@ -51,7 +52,37 @@ $('crashSend').onclick=()=>M().openReport({kind:'pad',body:(crash?crash.t+': '+c
 if(app?.onDevLine){app.onDevLine(d=>addLine(d.task,d.line));
  app.onDevDone(d=>{addLine(d.task,(d.code===0?'✓ Hotovo':'✗ Skončilo s kódem '+d.code));
   if(d.task==='build'){buildState=d.code===0?null:'bad';if(d.code===0)M().toast('Mod je sestavený');}
-  if(d.task==='client')mcState=crash?'crashed':'stopped';refreshStatus();});}
+  if(d.task==='client')mcState=crash?'crashed':'stopped';
+  if(d.task==='java'){javaRun=false;M().toast(d.code===0?'Java 21 je nainstalovaná':'Instalace Javy se nepovedla – podívej se do logu');}
+  refreshStatus();});}
+// ---------------------------------------------------------------- Společný projekt (github.com/Henstli/nomad-mod)
+let syncBusy=false,seenCommit=null,forceSure=false;
+async function refreshSync(quiet){if(!app?.syncStatus){$('syncState').textContent='Funguje jen v nainstalované aplikaci.';$('syncPull').disabled=true;return;}
+ if(syncBusy)return;const s=await app.syncStatus();
+ $('syncNews').hidden=true;$('syncMine').hidden=true;$('syncConf').hidden=true;$('syncClone').hidden=true;$('syncPull').hidden=false;$('syncPull').disabled=false;
+ if(s.error&&!s.remote){$('syncDot').className='stdot bad';$('syncState').textContent='Nejde se spojit s GitHubem: '+s.error;return;}
+ if(!s.ok){$('syncDot').className='stdot';$('syncState').textContent='Projekt modu na tomhle počítači ještě není. Stáhni si ho – vytvoří se složka „nomad“.';$('syncPull').hidden=true;$('syncClone').hidden=false;return;}
+ if(s.behind){$('syncDot').className='stdot run';$('syncState').textContent=(s.behind===1?'Je tu 1 změněný soubor':'Jsou tu novinky ('+s.behind+' souborů)')+' – stáhni si je.';
+  if(s.news?.length){$('syncNews').hidden=false;$('syncNews').innerHTML=s.news.map(n=>`<li><span>${esc(n.msg)}</span><small>${when(Date.parse(n.date))}</small></li>`).join('');}
+  if(seenCommit!==s.remote.commit&&!quiet&&M()?.state.tab!=='dev')M().toast('Do modu přibyly novinky – Vývoj → Stáhnout novinky');}
+ else{$('syncDot').className='stdot ok';$('syncState').textContent='Máš nejnovější verzi · '+s.remote.message+' · '+when(Date.parse(s.remote.date));$('syncPull').disabled=true;}
+ seenCommit=s.remote.commit;
+ if(s.mine?.length){$('syncMine').hidden=false;$('syncMine').textContent=(s.mine.length===1?'1 tvoje úprava čeká':s.mine.length+' tvých úprav čeká')+', až ji Claude zapíše do společného projektu. Do té doby ji stahování nepřepíše.';}
+ if(s.conflict?.length){$('syncConf').hidden=false;forceSure=false;$('syncForce').textContent='Přepsat je verzí ze společného projektu';
+  $('syncConfT').textContent=`${s.conflict.length===1?'1 soubor máš':s.conflict.length+' souborů máš'} změněných jinak než ve společném projektu, proto je nepřepisuji: ${s.conflict.slice(0,4).map(f=>f.split('/').pop()).join(', ')}${s.conflict.length>4?'…':''}`;}}
+async function pull(force){syncBusy=true;$('syncPull').disabled=true;$('syncPull').textContent='Stahuji…';addLine('sync','▶ Stahuji novinky ze společného projektu…');
+ const r=await app.syncPull(force);syncBusy=false;$('syncPull').textContent='Stáhnout novinky';
+ if(!r.ok){M().toast(r.error);addLine('sync','✗ '+r.error);}
+ else{const n=r.downloaded+r.removed;addLine('sync','✓ Hotovo – '+(n?n+' souborů':'nic nového'));M().toast(n?'Staženo – projeví se při dalším spuštění Minecraftu':'Nic nového');}
+ refreshSync(true);refreshStatus();}
+$('syncPull').onclick=()=>pull(false);
+$('syncForce').onclick=()=>{if(!forceSure){forceSure=true;$('syncForce').textContent='Opravdu? Tvoje změny v nich zmizí';return;}pull(true);};
+$('syncClone').onclick=async()=>{syncBusy=true;$('syncClone').disabled=true;$('syncClone').textContent='Stahuji…';addLine('sync','▶ Stahuji celý projekt…');
+ const r=await app.syncClone();syncBusy=false;$('syncClone').disabled=false;$('syncClone').textContent='Stáhnout projekt';
+ if(r===null){addLine('sync','Zrušeno');return;}
+ if(!r.ok){M().toast(r.error);addLine('sync','✗ '+r.error);return;}
+ addLine('sync','✓ Projekt je v '+r.dir);M().toast('Projekt stažený. Teď Java (pokud chybí), pak „Stáhnout a zkontrolovat mody“ a „Spustit“.');refreshSync(true);refreshStatus();biomes=[];};
+if(app?.onSyncProgress)app.onSyncProgress(d=>{$('syncPull').textContent=$('syncClone').textContent='Stahuji '+d.done+'/'+d.total+'…';});
 // ---------------------------------------------------------------- Obsah: biomes
 let biomes=[],cur=null,draft=null;
 const ARCH_N={paradise:'Paradise',toxic:'Toxic',frozen:'Frozen'};
@@ -89,8 +120,12 @@ function renderSide(){const j=draft,cr=(j.spawners?.creature)||[];
  $('addSp').onclick=()=>{const t=$('newType').value.trim().toLowerCase();if(!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(t))return M().toast('Napiš id ve tvaru mod:zvire');draft.spawners=draft.spawners||{};draft.spawners.creature=draft.spawners.creature||[];
   draft.spawners.creature.push({type:t,weight:Math.max(1,+$('newW').value||5),minCount:1,maxCount:3});renderSide();};
  $('bReset').onclick=()=>{draft=JSON.parse(JSON.stringify(cur.json));renderBiome();};
- $('bSave').onclick=async()=>{const r=await app.saveBiome(cur.arch,cur.name,draft);if(r.error)return M().toast('Nejde uložit: '+r.error);cur.json=JSON.parse(JSON.stringify(draft));renderList();renderSide();M().toast('Uloženo do modu – projeví se po sestavení');};
+ $('bSave').onclick=async()=>{const r=await app.saveBiome(cur.arch,cur.name,draft);if(r.error)return M().toast('Nejde uložit: '+r.error);cur.json=JSON.parse(JSON.stringify(draft));renderList();renderSide();
+  const c=window.nomadCloud;let shared=false;
+  if(c?.sb&&r.path){const {error}=await c.sb.from('nomad_changes').insert({team:c.team,path:r.path,content:r.content,base:r.base||'',author:c.name||'',by_id:c.uid||''});shared=!error;}
+  M().toast(shared?'Uloženo – u tebe hned, kamarádovi až to Claude zapíše do projektu':'Uloženo do modu (sdílení se nepovedlo)');refreshSync(true);};
  $('wishSend').onclick=()=>{const t=$('wish').value.trim();if(!t)return M().toast('Napiš, co by sis přál');M().openReport({kind:'napad',body:`[Biom ${cur.arch}/${cur.name}] ${t}`});};}
-window.onModTab=t=>{if(t==='dev'){refreshStatus();renderLog();}if(t==='content'&&!biomes.length)loadBiomes();};
+window.onModTab=t=>{if(t==='dev'){refreshStatus();refreshSync(true);renderLog();}if(t==='content'&&!biomes.length)loadBiomes();};
 setInterval(()=>{if(M()?.state.tab==='dev')refreshStatus();},15000);
+setTimeout(()=>refreshSync(false),4000);setInterval(()=>refreshSync(false),10*60*1000);
 }
