@@ -41,7 +41,16 @@ function devUi(){const run=mcState==='starting'||mcState==='ingame';$('mcState')
 async function start(task){const r=await app.devRun(task);if(!r.ok){M().toast(r.error);return false;}
  if(task!=='mods'){crash=null;showCrash();}addLine(task,'▶ '+({build:'Sestavuji mod…',client:'Spouštím Minecraft…',mods:'Stahuji a kontroluji mody…'})[task]);return true;}
 $('dvBuildBtn').onclick=async()=>{if(await start('build')){buildState='run';refreshStatus();}};
-$('dvRun').onclick=async()=>{if(await start('client')){mcState='starting';devUi();}};
+// before every start: make sure the project matches the newest version on GitHub
+async function ensureLatest(){if(!app?.syncStatus)return;$('dvRun').disabled=true;$('mcState').textContent='Ověřuji verzi na GitHubu…';addLine('sync','▶ Ověřuji, že máš nejnovější verzi projektu…');
+ const s=await app.syncStatus();
+ if(s.error||!s.ok){addLine('sync','! Verzi nejde ověřit ('+(s.error||'projekt nenalezen')+') – spouštím, co máš.');M().toast('Verzi nejde ověřit – spouštím tvoji verzi');return;}
+ if(s.behind){addLine('sync','▶ Na GitHubu je novější verze – stahuji '+s.behind+' souborů…');const r=await app.syncPull(false);
+  if(!r.ok){addLine('sync','✗ '+r.error);M().toast('Novinky se nepodařilo stáhnout: '+r.error);}else addLine('sync','✓ Staženo '+(r.downloaded+r.removed)+' souborů');}
+ else addLine('sync','✓ Máš nejnovější verzi ('+s.remote.message+')');
+ const left=(s.conflict||[]).length;if(left){addLine('sync','! '+left+' souborů máš jinak než na GitHubu – nechávám tvoje.');M().toast(left+' souborů máš jinak než na GitHubu – víc ve Společném projektu');}
+ refreshSync(true);}
+$('dvRun').onclick=async()=>{await ensureLatest();if(await start('client')){mcState='starting';devUi();}else devUi();};
 $('dvStop').onclick=()=>app.devStop('client');
 $('dvModsBtn').onclick=()=>start('mods');
 $('dvJavaBtn').onclick=async()=>{const r=await app.javaInstall();if(!r.ok)return M().toast(r.error);javaRun=true;$('dvJavaBtn').hidden=true;addLine('java','▶ Instaluji Javu 21… Když se Windows zeptá, jestli povolit změny, klikni Ano.');};
