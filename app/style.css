@@ -39,14 +39,14 @@ header{position:fixed;left:20px;right:20px;top:16px;display:flex;align-items:cen
 .pill{height:44px;padding:0 16px 0 12px;border-radius:99px;font-size:13px;display:inline-flex;align-items:center;gap:10px}
 .dot{width:9px;height:9px;border-radius:50%;background:#59606f}.dot.on{background:var(--green);box-shadow:0 0 0 3px #43e08a33}
 /* discovery HUD */
-#hud{position:fixed;left:32px;bottom:28px;width:min(640px,calc(100vw - 460px));display:flex;flex-direction:column;gap:12px;z-index:4}
+#hud{position:fixed;left:32px;bottom:28px;width:min(660px,calc(100vw - 240px));display:flex;flex-direction:column;gap:12px;z-index:4}
 #hudKicker{align-self:flex-start;font-size:13px;color:var(--acc);font-weight:600;background:var(--panel);padding:4px 10px;border-radius:99px}
 #hudName{font:700 clamp(38px,4.4vw,60px)/1 "Space Grotesk",sans-serif;text-shadow:0 2px 14px rgba(0,0,0,.45)}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.stat{padding:10px;border-radius:12px}.stat span{display:block;font-size:12px;color:var(--dim)}.stat b{font-weight:600;font-size:15px}
-.acts{display:flex;gap:8px;flex-wrap:wrap}
-.acts .btn{background:var(--panel);border:1px solid var(--line)}
-.acts .btn.pri{background:var(--acc);border:0}
+.hudgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat{padding:10px 12px;border-radius:12px}.stat span{display:block;font-size:12px;color:var(--dim)}.stat b{display:block;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hudgrid .btn{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.hudgrid .btn.pri{background:var(--acc);border:0}
+#openDrawer{position:fixed;right:28px;bottom:28px;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 /* drawer */
 #drawer{position:fixed;right:20px;top:76px;bottom:20px;width:400px;border-radius:18px;display:flex;flex-direction:column;z-index:6;background:var(--panel2)}
 .dhead{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}

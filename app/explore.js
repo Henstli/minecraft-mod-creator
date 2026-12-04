@@ -158,7 +158,7 @@ function applyNight(){if(!P)return;for(const x of meshes){const u=x.geometry.use
 
 function setTab(t){S.tab=t;save();for(const b of document.querySelectorAll('.tabs button[data-tab]'))b.classList.toggle('on',b.dataset.tab===t);
  const m=t==='map',tm=t==='team';for(const id of ['mapView','mapModes','layers','zoomBox','mapBar','mapScale'])$(id).hidden=!m;
- $('teamView').hidden=!tm;$('cmdBox').hidden=t==='explore';$('cmdBox').classList.remove('float');$('hud').hidden=m||tm;if(m||tm){$('drawer').hidden=true;closePop();}
+ $('teamView').hidden=!tm;$('openDrawer').hidden=m||tm;$('cmdBox').hidden=t==='explore';$('cmdBox').classList.remove('float');$('hud').hidden=m||tm;if(m||tm){$('drawer').hidden=true;closePop();}
  if(m&&P){mc={x:S.cx,z:S.cz};drawMap();}if(tm)loadBoard();}
 
 // ---------- map: full window, drag to pan, wheel to zoom ----------

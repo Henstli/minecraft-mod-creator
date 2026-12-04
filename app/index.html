@@ -65,20 +65,18 @@
 <section id="hud" aria-label="Planeta">
   <span id="hudKicker"></span>
   <h1 id="hudName">Planeta</h1>
-  <div class="stats">
+  <div class="hudgrid">
     <div class="stat glass"><span>Terén</span><b id="stTer"></b></div>
     <div class="stat glass"><span>Porost</span><b id="stFlo"></b></div>
     <div class="stat glass"><span>Nebezpečí</span><b id="stHaz"></b></div>
     <div class="stat glass"><span>Fauna</span><b id="stFau"></b></div>
-  </div>
-  <div class="acts">
     <button class="btn big pri" id="nextPl">Další planeta</button>
     <button class="btn big" id="savePl">Uložit</button>
     <button class="btn big" id="toMap">Mapa</button>
     <button class="btn big" id="dayNight" aria-label="Přepnout den a noc"></button>
-    <button class="btn big" id="openDrawer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Nastavení</button>
   </div>
 </section>
+<button class="btn big" id="openDrawer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Nastavení</button>
 
 <aside id="drawer" class="glass" hidden aria-label="Nastavení planety">
   <div class="dhead"><div class="dtabs" role="tablist"><button class="on" data-dt="set">Nastavení</button><button data-dt="saved">Uložené <span id="savedCount" class="muted"></span></button></div><button class="x" id="closeDrawer" aria-label="Zavřít">×</button></div>
