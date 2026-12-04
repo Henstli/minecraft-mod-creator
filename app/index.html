@@ -544,8 +544,8 @@ const controls=new THREE.OrbitControls(camera,canvas);controls.enableDamping=tru
 let meshes=[],stars=null;
 function resize(){const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(canvas.parentElement);
-function build3d(){over('Generuji povrch…',60);setTimeout(()=>{const n=S.size;W=new World(P,S.cx-(n>>1),S.cz-(n>>1),n);W.generate();
-  rebuildMesh(true);over(null);$('legend').textContent=`Výřez ${n}×${n} bloků kolem X ${S.cx}, Z ${S.cz}`;},20);}
+function build3d(){over('Generuji povrch…',60);setTimeout(()=>{try{const n=S.size;W=new World(P,S.cx-(n>>1),S.cz-(n>>1),n);W.generate();
+  rebuildMesh(true);}catch(e){console.error(e);over('Generování selhalo: '+(e&&e.message||e),100);return;}over(null);const n=S.size;$('legend').textContent=`Výřez ${n}×${n} bloků kolem X ${S.cx}, Z ${S.cz}`;},20);}
 const FACES=[[[0,1,0],1.0,[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]],[[0,-1,0],0.5,[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],[[1,0,0],0.8,[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]],
  [[-1,0,0],0.8,[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]],[[0,0,1],0.66,[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]],[[0,0,-1],0.66,[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]]];
 function rebuildMesh(recenter){if(!W)return;for(const m of meshes){scene.remove(m);m.geometry.dispose();}meshes=[];

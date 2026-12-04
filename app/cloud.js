@@ -37,6 +37,17 @@
     caps = { room: makeRoom(sb, team, name), user: makeUser(), db: makeDb(sb, team, name) };
     return true;
   }
+  async function safeConnect() {
+    try { return await Promise.race([connect(), new Promise(r => setTimeout(() => r(false), 10000))]); }
+    catch (e) { console.error('Nomad connect failed', e); showError('Připojení ke sdílení selhalo: ' + (e && e.message || e)); return false; }
+  }
+  function showError(msg) {
+    let el = document.getElementById('errBox');
+    if (!el) { el = document.createElement('div'); el.id = 'errBox'; el.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:30;max-width:min(560px,90vw);background:#2a1114;border:1px solid #ff7a6b;color:#ffd9d4;border-radius:10px;padding:10px 12px;font:13px/1.4 system-ui;white-space:pre-wrap'; document.body.appendChild(el); }
+    el.textContent = msg + '\n(F12 otevře podrobnosti – pošli screenshot záložky Console)';
+  }
+  window.addEventListener('error', e => showError('Chyba: ' + (e.message || e.error)));
+  window.addEventListener('unhandledrejection', e => { const m = e.reason && (e.reason.message || e.reason); if (m) showError('Chyba: ' + m); });
   document.getElementById('lgForm').addEventListener('submit', async e => {
     e.preventDefault();
     const n = document.getElementById('lgName').value.trim().slice(0, 30), c = document.getElementById('lgCode').value.trim().toUpperCase().slice(0, 60);
@@ -44,13 +55,14 @@
     SET('name', n); SET('team', c);
     // reconnecting with a different team is simplest with a reload
     if (Object.keys(caps).length) { location.reload(); return; }
-    const r = await connect();
-    if (r !== 'bad') { document.getElementById('login').hidden = true; resolveReady(); }
+    document.getElementById('login').hidden = true;
+    const r = await safeConnect();
+    if (r !== 'bad') resolveReady();
   });
   document.getElementById('lgSkip').addEventListener('click', () => { document.getElementById('login').hidden = true; resolveReady(); });
   document.getElementById('account').addEventListener('click', () => dialog(''));
   window.addEventListener('DOMContentLoaded', async () => {
-    if (LS('name') && LS('team')) { const r = await connect(); if (r !== 'bad') resolveReady(); }
+    if (LS('name') && LS('team')) { const r = await safeConnect(); if (r !== 'bad') resolveReady(); }
     else dialog('');
   });
 

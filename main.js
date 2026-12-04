@@ -1,5 +1,5 @@
 // MOD - Minecraft MOD Creator – desktop shell. The page itself lives in app/index.html.
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const { autoUpdater } = require('electron-updater');
 
@@ -14,6 +14,17 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  // F12 / Ctrl+Shift+I: developer tools, F5: reload – for troubleshooting
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) { win.webContents.toggleDevTools(); e.preventDefault(); }
+    if (input.key === 'F5') { win.webContents.reloadIgnoringCache(); e.preventDefault(); }
+  });
+  win.on('unresponsive', async () => {
+    const r = await dialog.showMessageBox(win, { type: 'warning', title: 'Aplikace neodpovídá', message: 'MOD přestal odpovídat.', detail: 'Můžeš počkat, načíst ho znovu, nebo otevřít vývojářské nástroje a poslat screenshot záložky Console.', buttons: ['Počkat', 'Načíst znovu', 'Otevřít vývojářské nástroje'], defaultId: 1 });
+    if (r.response === 1) win.webContents.reloadIgnoringCache();
+    if (r.response === 2) win.webContents.openDevTools();
+  });
   // links open in the normal browser, never inside the app
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
