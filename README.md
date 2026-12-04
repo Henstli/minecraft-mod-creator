@@ -14,5 +14,5 @@ Windows may warn about an unknown publisher (the app is not code-signed): click 
 
 ## Release a new version
 1. Bump `version` in `package.json`.
-2. Commit, then tag and push: `git tag v1.0.1 && git push --tags`.
-3. GitHub Actions builds the installer and publishes the release; installed apps update on their next start.
+2. Commit and push to `main`.
+3. GitHub Actions sees the new version, builds the installer and publishes the release; installed apps update on their next start.
