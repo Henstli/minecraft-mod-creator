@@ -3,25 +3,6 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let room=null,user=null,db=null,uid=null,me=null,followPeer=null,lastCam='',lastCamT=0,peerList=[],names={},savedDocs=[];
-const COL={stone:0x7d7d7d,deepslate:0x4d4d52,bedrock:0x3a3a3a,dirt:0x8a623f,grass_block:0x8a623f,sand:0xdcd3a1,mud:0x3d393d,mycelium:0x6e6166,
- snow_block:0xeef6f8,packed_ice:0x8fb5f5,blue_ice:0x76a9fb,gravel:0x847f7d,water:0x3f76e4,mushroom_stem:0xcdc6ba,stripped_cherry_log:0xdc9ca4,cherry_log:0x3c2531,
- stripped_warped_stem:0x3a9891,stripped_birch_log:0xc6b27c,bamboo_block:0x80913a,calcite:0xdfe0dc,quartz_pillar:0xebe5de,mangrove_log:0x553f2a,
- 'biomesoplenty:magic_log':0x3e4d9c,'biomesoplenty:jacaranda_log':0x8b7168,'biomesoplenty:willow_log':0x5b6445,cherry_leaves:0xe7a6d2,flowering_azalea_leaves:0x7f8b4e,
- azalea_leaves:0x5e7b2e,warped_wart_block:0x17a5a1,purpur_block:0xa97ea9,'biomesoplenty:jacaranda_leaves':0x9d74d6,'biomesoplenty:magic_leaves':0x3aa0e2,
- 'biomesoplenty:rainbow_birch_leaves':0xd98dca,'biomesoplenty:snowblossom_leaves':0xf4e0ef,shroomlight:0xf29f50,pearlescent_froglight:0xf1e3e8,ochre_froglight:0xf8e6a2,
- verdant_froglight:0xd5ecca,sea_lantern:0xb0cdc3,amethyst_block:0x8763c2,glowstone:0xd5a45e,'biomesoplenty:glowshroom_block':0x2fa2e2,'biomesoplenty:rose_quartz_block':0xebb6c5,
- crimson_stem:0x5d1b1b,warped_stem:0x30605f,stripped_crimson_stem:0x8c3055,bone_block:0xe2decb,muddy_mangrove_roots:0x47413b,'biomesoplenty:umbran_log':0x3e3348,
- 'biomesoplenty:dead_log':0x6c5f53,nether_wart_block:0x742b2b,red_mushroom_block:0xc9302e,brown_mushroom_block:0x967052,slime_block:0x74c363,moss_block:0x5a6f2e,
- sculk:0x0d2b34,'biomesoplenty:toadstool_block':0xd75b3b,'biomesoplenty:umbran_leaves':0x6f5b8b,magma_block:0x8f401f,sculk_catalyst:0x1a4a48,
- white_terracotta:0xd2b3a2,light_blue_terracotta:0x726e8b,polished_diorite:0xc1c1c2,allium:0xb979e1,blue_orchid:0x2ba7e1,cornflower:0x476ce1,azure_bluet:0xd7e1e9,
- oxeye_daisy:0xe9e9d1,torchflower:0xf1a121,lily_of_the_valley:0xf1f1f1,lilac:0xb590be,peony:0xe7b1d9,'biomesoplenty:glowflower':0x70d9f1,'biomesoplenty:wildflower':0xd991e9,
- 'biomesoplenty:violet':0x8b53d9,'biomesoplenty:lavender':0xb89be1,'biomesoplenty:pink_daffodil':0xf1a9d9,crimson_roots:0x8b1d2d,warped_roots:0x17a191,nether_sprouts:0x16a18b,
- red_mushroom:0xd13131,brown_mushroom:0x9b7151,warped_fungus:0x2ba18b,crimson_fungus:0xa12121,dead_bush:0x8b6b35,'biomesoplenty:toadstool':0xd9513b,
- 'biomesoplenty:glowshroom':0x3ba1e9,'biomesoplenty:wilted_lily':0x7b7b6b,'biomesoplenty:burning_blossom':0xf16121,'biomesoplenty:icy_iris':0x91c9f1};
-const TOP={grass_block:'grass',mycelium:0x766a70,snow_block:0xf4fbfc};
-const FOLIAGE=new Set(['oak_leaves','jungle_leaves','acacia_leaves','mangrove_leaves','biomesoplenty:flowering_oak_leaves']);
-const GRASSY=new Set(['short_grass','fern','tall_grass','large_fern']);
-const GLOW=new Set(['shroomlight','pearlescent_froglight','ochre_froglight','verdant_froglight','sea_lantern','glowstone','biomesoplenty:glowshroom_block','magma_block','sculk_catalyst','biomesoplenty:glowflower','biomesoplenty:glowshroom','biomesoplenty:burning_blossom']);
 const ARCHS={paradise:{name:'Paradise',desc:'Dýchatelná · bez nebezpečí',haz:'Žádné',th:'linear-gradient(135deg,#c8893f,#b58fd6)'},
  toxic:{name:'Toxic',desc:'Jedovatá atmosféra · štít nutný',haz:'Toxická',th:'linear-gradient(135deg,#b9c45a,#5d4a2a)'},
  frozen:{name:'Frozen',desc:'Mráz · štít nutný',haz:'Mráz',th:'linear-gradient(135deg,#9fd0ff,#f4fbff)'}};
@@ -41,8 +22,7 @@ const tierCz=l=>l<0.1?'Pustá':l<0.35?'Řídká':l<0.65?'Střední':l<0.85?'Hust
 const faunaCz=l=>l<0.15?'Vzácná':l<0.5?'Střední':'Hojná';
 const hex=c=>'#'+(c>>>0).toString(16).padStart(6,'0').slice(-6);
 const nice=id=>{const b=id.replace('#top','');return b.startsWith('biomesoplenty:')?b.slice(14).replace(/_/g,' ')+' (BOP)':b.replace(/_/g,' ');};
-function color(id,x,z){if(id==='grass_block')return P.pal.grassAt(x,z);if(FOLIAGE.has(id))return P.pal.foliageAt(x,z);
- if(GRASSY.has(id.replace('#top','')))return P.pal.grassAt(x,z);if(id==='water')return P.pal.water;return COL[id.replace('#top','')]??0xff00ff;}
+const color=(id,x,z)=>blockColor(P,id,x,z);
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2200);}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Zkopírováno');}catch(e){toast('Nejde zkopírovat');}}
 
@@ -52,12 +32,11 @@ try{Object.assign(S,JSON.parse(localStorage.getItem('mod.state')||'{}'));}catch(
 if(![96,128,192].includes(S.size))S.size=128;
 S.v=0;S.tab='explore';
 const save=()=>{try{const {v,...rest}=S;localStorage.setItem('mod.state',JSON.stringify(rest));}catch(e){}};
-function seedBig(s){s=String(s).trim();if(/^-?\d+$/.test(s))return BigInt.asIntN(64,BigInt(s));let h=0n;for(const ch of s)h=BigInt.asIntN(64,h*31n+BigInt(ch.charCodeAt(0)));return h;}
 const planetName=()=>{const p=PRESETS.find(p=>p[0]===S.preset);return p?p[1]+' '+p[2]:ARCHS[S.arch].name+' '+S.seed;};
 
-let P=null,W=null,booting=true;
+let P=null,booting=true;
 function over(t,p){$('over').classList.toggle('show',t!==null);if(t)$('overT').textContent=t;$('overBar').style.width=(p||0)+'%';}
-function refresh(newPlanet,remote){if(!remote&&!booting)S.v=Date.now();save();over('Skenuji planetu…',25);
+function refresh(newPlanet,remote){if(!remote&&!booting)S.v=Date.now();save();busy(true);
  setTimeout(()=>{P=new Planet(seedBig(S.seed),S.arch,S.terrain,S.lushAuto?-1:S.lush);P.noCaves=!S.caves;
   document.documentElement.style.setProperty('--glow',hex(P.pal.sky));
   renderHud();renderDrawer();mapDirty=true;build3d();if(S.tab==='map')drawMap();booting=false;pushPl();},30);}
@@ -116,10 +95,10 @@ $('lush').oninput=e=>{$('lushVal').textContent=e.target.value+' % · '+tierCz(e.
 $('lush').onchange=e=>change(()=>{S.lush=e.target.value/100;});
 $('lushAuto').onchange=e=>change(()=>{S.lushAuto=e.target.checked;});
 $('sizeSeg').onclick=e=>{const b=e.target.closest('button');if(b){S.size=+b.dataset.s;S.v=Date.now();save();renderDrawer();build3d();pushPl();}};
-$('caves').onchange=e=>{S.caves=e.target.checked;P.noCaves=!S.caves;save();build3d();};
+$('caves').onchange=e=>{S.caves=e.target.checked;save();build3d();};
 $('copyTp').onclick=()=>copy($('tp').textContent.replace(/\s*→\s*/,'\n'));
 $('nextPl').onclick=()=>change(()=>{S.seed=String(Math.floor(Math.random()*2e9)-1e9);S.terrain='auto';S.lushAuto=true;S.arch=['paradise','toxic','frozen'][Math.floor(Math.random()*3)];S.cx=0;S.cz=0;});
-$('dayNight').onclick=()=>{S.night=!S.night;save();renderHud();rebuildMesh();};
+$('dayNight').onclick=()=>{S.night=!S.night;save();renderHud();applyNight();};
 $('toMap').onclick=()=>setTab('map');
 for(const b of document.querySelectorAll('.tabs button[data-tab]'))b.onclick=()=>setTab(b.dataset.tab);
 
@@ -137,7 +116,7 @@ function runCmd(text){const q=text.trim().toLowerCase();if(!q)return;let did=fal
  if(plan.preset){const p=plan.preset;Object.assign(S,{arch:p[0].split('_')[0],seed:String(p[2]),terrain:p[3],lush:p[4],lushAuto:false,preset:p[0],cx:0,cz:0});refresh(true);did=true;}
  if(plan.random){$('nextPl').click();did=true;}
  if(plan.arch||plan.terr||plan.seed){change(()=>{if(plan.arch)S.arch=plan.arch;if(plan.terr)S.terrain=plan.terr;if(plan.seed)S.seed=plan.seed;});did=true;}
- if(plan.night!==undefined){S.night=plan.night;save();renderHud();rebuildMesh();did=true;}
+ if(plan.night!==undefined){S.night=plan.night;save();renderHud();applyNight();did=true;}
  if(plan.tab){setTab(plan.tab);did=true;}if(plan.drawer){openDrawer('set');did=true;}if(plan.report){openReport();did=true;}
  toast(did?'Hotovo':'Tomu nerozumím – zkus seed, typ, terén, noc, mapa…');}
 $('cmd').onkeydown=e=>{if(e.key==='Enter'){runCmd(e.target.value);e.target.value='';e.target.blur();}if(e.key==='Escape')e.target.blur();};
@@ -152,41 +131,31 @@ const canvas=$('gl'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,pre
 renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,1,0.5,3000);
 const controls=new THREE.OrbitControls(camera,canvas);controls.enableDamping=true;controls.maxDistance=900;controls.maxPolarAngle=Math.PI*0.49;
-let meshes=[],stars=null;
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/Math.max(1,innerHeight);camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
-function build3d(){over('Generuji povrch…',60);setTimeout(()=>{try{const n=S.size;W=new World(P,S.cx-(n>>1),S.cz-(n>>1),n);W.generate();rebuildMesh(true);}
- catch(e){console.error(e);over('Generování selhalo: '+(e&&e.message||e),100);return;}over(null);},20);}
-const FACES=[[[0,1,0],1.0,[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]],[[0,-1,0],0.5,[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],[[1,0,0],0.8,[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]],
- [[-1,0,0],0.8,[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]],[[0,0,1],0.66,[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]],[[0,0,-1],0.66,[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]]];
-function rebuildMesh(recenter){if(!W)return;for(const m of meshes){scene.remove(m);m.geometry.dispose();}meshes=[];
- const night=S.night,ox=W.x0+W.n/2,oz=W.z0+W.n/2,pos=[],col=[],wp=[],wc=[],pp=[],pc=[];
- const solid=(x,y,z)=>{if(!W.inside(x,z))return false;const v=W.get(x,y,z);return v!==null&&v!=='water'&&!isPlant(v);};
- const nightTint=(c,id)=>{let r=(c>>16&255)/255,g=(c>>8&255)/255,b=(c&255)/255;if(!night||GLOW.has(id))return[r,g,b];return[r*0.16+0.01,g*0.18+0.015,b*0.26+0.03];};
- let sumY=0,cnt=0;
- for(const [k,id] of W.m){if(!id)continue;const [x,y,z]=k.split(',').map(Number),lx=x-ox,lz=z-oz;
-  if(isPlant(id)){const c=nightTint(color(id,x,z),id.replace('#top',''));const top=id.endsWith('#top'),h=top||!DOUBLE.has(id)?0.85:1;
-   for(const q of [[[0.15,0,0.15],[0.85,0,0.85],[0.85,h,0.85],[0.15,h,0.15]],[[0.85,0,0.15],[0.15,0,0.85],[0.15,h,0.85],[0.85,h,0.15]]])
-    for(const i of [0,1,2,0,2,3]){pp.push(lx+q[i][0],y+q[i][1],lz+q[i][2]);pc.push(...c);}continue;}
-  if(id==='water'){const a=W.get(x,y+1,z);if(a===null||isPlant(a)){const c=nightTint(P.pal.water,'water');
-    for(const v of [[0,0.9,0],[0,0.9,1],[1,0.9,1],[0,0.9,0],[1,0.9,1],[1,0.9,0]]){wp.push(lx+v[0],y+v[1],lz+v[2]);wc.push(...c);}}continue;}
-  const jitter=0.94+((x*73856093^y*19349663^z*83492791)>>>0)%1000/8000;
-  for(const [d,sh,cs] of FACES){if(d[1]===-1&&y<=W.floor)continue;if(solid(x+d[0],y+d[1],z+d[2]))continue;
-   let c;if(d[1]===1){const t=TOP[id];c=t==='grass'?P.pal.grassAt(x,z):t??color(id,x,z);sumY+=y;cnt++;}else c=color(id,x,z);
-   const base=nightTint(c,id),k2=(d[1]===1||GLOW.has(id)?1:sh)*jitter;
-   const f=[base[0]*k2,base[1]*k2,base[2]*k2];
-   for(const i of [0,1,2,0,2,3]){pos.push(lx+cs[i][0],y+cs[i][1],lz+cs[i][2]);col.push(...f);}}}
- const mk=(p,c,mat)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));const m=new THREE.Mesh(g,mat);scene.add(m);meshes.push(m);};
- mk(pos,col,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
- mk(wp,wc,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0.72,side:THREE.DoubleSide,depthWrite:false}));
- mk(pp,pc,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
- const sky=night?mixc(0x04050b,P.pal.sky,0.12):P.pal.sky,fog=night?mixc(0x04050b,P.pal.fog,0.1):P.pal.fog;
- scene.background=new THREE.Color(sky);scene.fog=new THREE.Fog(fog,W.n*0.9,W.n*2.6);
- if(stars){scene.remove(stars);stars=null;}
- if(night){const sp=[];for(let i=0;i<900;i++){const u=Math.random()*2*Math.PI,v=Math.random()*0.45*Math.PI,R=700;sp.push(R*Math.cos(v)*Math.cos(u),R*Math.sin(v)+40,R*Math.cos(v)*Math.sin(u));}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,fog:false}));scene.add(stars);}
- if(recenter){const cy=cnt?sumY/cnt:70;controls.target.set(0,cy,0);camera.position.set(W.n*0.75,cy+W.n*0.55,W.n*0.75);controls.update();}}
-// ---------- tabs ----------
+const worker=new Worker('worker.js');let buildId=0,W=null,meshes=[],stars=null,hasMesh=false;
+function busy(on){$('busy').hidden=!on;}
+function build3d(){const id=++buildId;busy(true);if(!hasMesh)over('Generuji povrch…',60);
+ worker.postMessage({id,seed:S.seed,arch:S.arch,terrain:S.terrain,lush:S.lushAuto?-1:S.lush,caves:S.caves,cx:S.cx,cz:S.cz,size:S.size});}
+worker.onmessage=e=>{const m=e.data;if(m.id!==buildId)return;busy(false);over(null);
+ if(m.error){toast('Generování selhalo: '+m.error);return;}
+ for(const x of meshes){scene.remove(x);x.geometry.dispose();}meshes=[];W={n:m.n};
+ const mk=(p,d,n,mat)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.userData={day:new THREE.BufferAttribute(d,3),night:new THREE.BufferAttribute(n,3)};
+  g.setAttribute('color',S.night?g.userData.night:g.userData.day);const x=new THREE.Mesh(g,mat);scene.add(x);meshes.push(x);};
+ mk(m.pos,m.day,m.night,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
+ mk(m.wp,m.wday,m.wnight,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0.72,side:THREE.DoubleSide,depthWrite:false}));
+ mk(m.pp,m.pday,m.pnight,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
+ const cy=m.cnt?m.sumY/m.cnt:70;controls.target.set(0,cy,0);camera.position.set(m.n*0.75,cy+m.n*0.55,m.n*0.75);controls.update();
+ hasMesh=true;applyNight();};
+worker.onerror=()=>{busy(false);over(null);toast('Generování selhalo');};
+/** Day/night only swaps colours and sky: instant, no rebuild. */
+function applyNight(){if(!P)return;for(const x of meshes){const u=x.geometry.userData;x.geometry.setAttribute('color',S.night?u.night:u.day);}
+ const sky=S.night?mixc(0x04050b,P.pal.sky,0.12):P.pal.sky,fog=S.night?mixc(0x04050b,P.pal.fog,0.1):P.pal.fog,n=W?W.n:128;
+ scene.background=new THREE.Color(sky);scene.fog=new THREE.Fog(fog,n*0.9,n*2.6);
+ if(S.night&&!stars){const sp=[];for(let i=0;i<900;i++){const u=Math.random()*2*Math.PI,v=Math.random()*0.45*Math.PI,R=700;sp.push(R*Math.cos(v)*Math.cos(u),R*Math.sin(v)+40,R*Math.cos(v)*Math.sin(u));}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,fog:false}));}
+ if(stars){if(S.night)scene.add(stars);else scene.remove(stars);}}
+
 function setTab(t){S.tab=t;save();for(const b of document.querySelectorAll('.tabs button[data-tab]'))b.classList.toggle('on',b.dataset.tab===t);
  const m=t==='map',tm=t==='team';for(const id of ['mapView','mapModes','layers','zoomBox','mapBar','mapScale'])$(id).hidden=!m;
  $('teamView').hidden=!tm;$('cmdBox').hidden=t==='explore';$('cmdBox').classList.remove('float');$('hud').hidden=m||tm;if(m||tm){$('drawer').hidden=true;closePop();}
