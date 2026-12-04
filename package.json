@@ -1,7 +1,7 @@
 {
   "name": "minecraft-mod-creator",
   "productName": "MOD - Minecraft MOD Creator",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "MOD - Minecraft MOD Creator: tools for the Nomad modpack, starting with a live planet scanner.",
   "main": "main.js",
   "author": "Henstli",
@@ -11,9 +11,7 @@
     "dist": "electron-builder --win --publish never"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.47.10",
-    "electron-updater": "6.3.9",
-    "three": "0.128.0"
+    "electron-updater": "6.3.9"
   },
   "devDependencies": {
     "electron": "33.2.1",
