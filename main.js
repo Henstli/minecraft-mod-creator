@@ -1,6 +1,7 @@
 // MOD - Minecraft MOD Creator – desktop shell. The page itself lives in app/index.html.
 const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, nativeImage } = require('electron');
 const fs = require('fs');
+const { spawn, execFile } = require('child_process');
 const os = require('os');
 const path = require('path');
 const { autoUpdater } = require('electron-updater');
@@ -73,3 +74,76 @@ ipcMain.on('check', () => {
   autoUpdater.checkForUpdates().catch(() => send('error'));
 });
 app.on('window-all-closed', () => app.quit());
+
+// ---------------------------------------------------------------- mod project tools (Vývoj, Obsah)
+const cfgFile = () => path.join(app.getPath('userData'), 'mod-config.json');
+function cfg() { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch (e) { return {}; } }
+function setCfg(patch) { const c = { ...cfg(), ...patch }; fs.writeFileSync(cfgFile(), JSON.stringify(c, null, 2)); return c; }
+function projectDir() { const p = cfg().project || path.join(os.homedir(), 'source', 'nomad'); return p; }
+const isProject = p => { try { return fs.existsSync(path.join(p, 'build.gradle')) && fs.existsSync(path.join(p, 'src')); } catch (e) { return false; } };
+function javaHome() {
+  if (process.env.JAVA_HOME && fs.existsSync(process.env.JAVA_HOME)) return process.env.JAVA_HOME;
+  const base = 'C:\\Program Files\\Eclipse Adoptium';
+  try { const d = fs.readdirSync(base).filter(n => /^jdk-21/.test(n)).sort().pop(); if (d) return path.join(base, d); } catch (e) {}
+  return '';
+}
+const procs = {}; // task -> child process
+function stream(task, line) { if (win && !win.isDestroyed()) win.webContents.send('dev-line', { task, line }); }
+function runTask(task, cmd, args) {
+  const dir = projectDir();
+  if (!isProject(dir)) return { ok: false, error: 'Projekt modu nenalezen: ' + dir };
+  if (procs[task]) return { ok: false, error: 'Už běží' };
+  const env = { ...process.env }; const jh = javaHome(); if (jh) { env.JAVA_HOME = jh; env.PATH = path.join(jh, 'bin') + path.delimiter + env.PATH; }
+  const child = spawn(cmd, args, { cwd: dir, env, windowsHide: true, shell: false });
+  procs[task] = child; let buf = '';
+  const onData = d => { buf += d.toString('utf8'); const parts = buf.split(/\r?\n/); buf = parts.pop(); for (const l of parts) stream(task, l); };
+  child.stdout.on('data', onData); child.stderr.on('data', onData);
+  child.on('close', code => { if (buf) stream(task, buf); delete procs[task]; if (win && !win.isDestroyed()) win.webContents.send('dev-done', { task, code }); });
+  child.on('error', err => { delete procs[task]; stream(task, 'ERROR ' + err.message); if (win && !win.isDestroyed()) win.webContents.send('dev-done', { task, code: -1 }); });
+  return { ok: true };
+}
+const gradle = t => process.platform === 'win32' ? ['cmd.exe', ['/d', '/s', '/c', 'gradlew.bat ' + t + ' --console=plain']] : ['./gradlew', [t, '--console=plain']];
+ipcMain.handle('dev-status', () => {
+  const dir = projectDir(), ok = isProject(dir), out = { dir, ok, java: javaHome(), running: Object.keys(procs) };
+  if (!ok) return out;
+  try { const libs = path.join(dir, 'build', 'libs'); const jars = fs.readdirSync(libs).filter(f => f.endsWith('.jar')).map(f => fs.statSync(path.join(libs, f)).mtimeMs); out.lastBuild = jars.length ? Math.max(...jars) : 0; } catch (e) { out.lastBuild = 0; }
+  try { out.mods = fs.readdirSync(path.join(dir, 'run-mods')).filter(f => f.endsWith('.jar')).length; } catch (e) { out.mods = 0; }
+  try { out.modList = fs.readFileSync(path.join(dir, 'tools', 'mods.txt'), 'utf8').split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith('#')).length; } catch (e) { out.modList = 0; }
+  try { const r = fs.readFileSync(path.join(dir, 'logs', 'mods-report.txt'), 'utf8').split(/\r?\n/); out.modProblems = r.filter(l => /(MISSING|NOT FOUND|FAILED|nenalezen|chyb)/i.test(l)).slice(0, 20); } catch (e) { out.modProblems = []; }
+  try { const src = path.join(dir, 'src', 'main', 'java'); let newest = 0; const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else newest = Math.max(newest, fs.statSync(p).mtimeMs); } }; walk(src); out.lastEdit = newest; } catch (e) { out.lastEdit = 0; }
+  return out;
+});
+ipcMain.handle('dev-pick', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Vyber složku projektu modu (s build.gradle)', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  if (!isProject(r.filePaths[0])) return { error: 'V téhle složce není build.gradle' };
+  setCfg({ project: r.filePaths[0] }); return { dir: r.filePaths[0] };
+});
+ipcMain.handle('dev-run', (_e, task) => {
+  if (task === 'build') return runTask('build', ...gradle('build'));
+  if (task === 'client') return runTask('client', ...gradle('runClient'));
+  if (task === 'mods') { const dir = projectDir(); const bat = path.join(dir, '4-download-mods.bat'); if (!fs.existsSync(bat)) return { ok: false, error: 'Chybí 4-download-mods.bat' }; return runTask('mods', 'cmd.exe', ['/d', '/s', '/c', '"' + bat + '"']); }
+  return { ok: false, error: 'Neznámá úloha' };
+});
+ipcMain.handle('dev-stop', (_e, task) => {
+  const c = procs[task]; if (!c) return false;
+  if (process.platform === 'win32') execFile('taskkill', ['/pid', String(c.pid), '/T', '/F'], () => {}); else c.kill('SIGTERM');
+  return true;
+});
+ipcMain.handle('dev-open', (_e, what) => { const dir = projectDir(); shell.openPath(what === 'logs' ? path.join(dir, 'logs') : dir); return true; });
+
+// biomes of the mod: list and save (only inside the biome folder)
+const biomeRoot = () => path.join(projectDir(), 'src', 'main', 'resources', 'data', 'nomad', 'worldgen', 'biome');
+ipcMain.handle('content-biomes', () => {
+  const root = biomeRoot(), out = [];
+  try { for (const arch of fs.readdirSync(root, { withFileTypes: true })) { if (!arch.isDirectory()) continue;
+    for (const f of fs.readdirSync(path.join(root, arch.name))) if (f.endsWith('.json')) {
+      try { out.push({ arch: arch.name, name: f.replace(/\.json$/, ''), json: JSON.parse(fs.readFileSync(path.join(root, arch.name, f), 'utf8')) }); } catch (e) {} } } } catch (e) { return { error: 'Biomy nenalezeny: ' + root }; }
+  return { biomes: out };
+});
+ipcMain.handle('content-save-biome', (_e, arch, name, json) => {
+  if (!/^[a-z0-9_]+$/.test(arch) || !/^[a-z0-9_]+$/.test(name)) return { error: 'Neplatný název' };
+  const file = path.join(biomeRoot(), arch, name + '.json');
+  if (!fs.existsSync(file)) return { error: 'Soubor neexistuje' };
+  try { fs.writeFileSync(file, JSON.stringify(json, null, 2) + '\n'); return { ok: true }; } catch (e) { return { error: e.message }; }
+});

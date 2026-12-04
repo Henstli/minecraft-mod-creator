@@ -44,14 +44,50 @@
   <aside class="feed" id="detail"><h2 style="font-size:16px">Detail</h2><p class="muted" style="margin:0">Klikni na kartu a uvidíš celé hlášení se screenshotem.</p></aside>
 </section>
 
+<section id="devView" class="pageview" hidden aria-label="Vývoj modu">
+  <div class="devcol">
+    <section class="card2"><div class="ch"><h2>Mod Nomad</h2><span class="stdot" id="buildDot"></span></div>
+      <div class="kv"><span>Sestavení</span><b id="dvBuild">–</b><span>Poslední změna kódu</span><b id="dvEdit">–</b><span>Java</span><b id="dvJava">–</b></div>
+      <div class="inrow"><button class="btn pri" id="dvBuildBtn" style="flex:1">Sestavit</button><button class="btn" id="dvOpen" style="flex:1">Otevřít složku</button></div></section>
+    <section class="card2"><div class="ch"><h2>Minecraft</h2><span class="stdot" id="mcDot"></span></div>
+      <p class="state" id="mcState">Neběží</p>
+      <div class="inrow"><button class="btn pri" id="dvRun" style="flex:1">Spustit</button><button class="btn" id="dvStop" style="flex:1" disabled>Zastavit</button></div>
+      <p class="muted small">Na planetu ve hře: <code id="dvTp">/nomad planet paradise</code> <button class="link" id="dvTpCopy">kopírovat</button></p></section>
+    <section class="card2"><div class="ch"><h2>Modpack</h2><span class="stdot" id="modDot"></span></div>
+      <div class="kv"><span>Staženo modů</span><b id="dvMods">–</b><span>V seznamu</span><b id="dvModList">–</b><span>Problémy</span><b id="dvModProb">–</b></div>
+      <button class="btn" id="dvModsBtn">Stáhnout a zkontrolovat mody</button></section>
+    <p class="muted small" id="dvDir"></p><button class="btn" id="dvPick">Změnit složku projektu</button>
+  </div>
+  <div class="devright">
+    <section class="crash" id="crash" hidden><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ff8a7a" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>
+      <div style="flex:1;display:flex;flex-direction:column;gap:4px"><b id="crashT" style="font:600 18px 'Space Grotesk',sans-serif"></b><span id="crashD" class="muted"></span></div><button class="btn cy" id="crashSend">Poslat Claudovi s logem</button></section>
+    <section class="logbox">
+      <div class="loghead"><b style="font:600 16px 'Space Grotesk',sans-serif;margin-right:6px">Log</b>
+        <div class="chips" id="logF"><button data-f="all" class="on">Vše</button><button data-f="err">Chyby <span id="nErr">0</span></button><button data-f="warn">Varování <span id="nWarn">0</span></button><button data-f="nomad">Jen Nomad</button></div>
+        <label class="search" style="height:34px;margin-left:auto;width:220px"><input id="logQ" placeholder="Hledat v logu" aria-label="Hledat v logu"></label>
+        <button class="btn" id="logClear" style="height:34px">Vyčistit</button></div>
+      <div class="logbody" id="logBody"><p class="muted">Tady se objeví výstup sestavení a hry. Klikni na „Sestavit“ nebo „Spustit“.</p></div>
+    </section>
+  </div>
+</section>
+
+<section id="contentView" class="pageview" hidden aria-label="Obsah modu">
+  <nav class="cnav" aria-label="Obsah modu">
+    <div class="ctabs"><button class="on">Biomy</button><button disabled title="Až budou v modu">Bloky</button><button disabled title="Až budou v modu">Itemy</button><button disabled title="Až budou v modu">Moby</button></div>
+    <div id="bioList" class="biolist"></div>
+  </nav>
+  <section class="cmain" id="bioMain"><p class="muted">Vyber biom vlevo.</p></section>
+  <aside class="cside" id="bioSide"></aside>
+</section>
+
 <header>
   <span class="logo" aria-label="MOD">MOD<i aria-hidden="true"></i></span>
   <nav class="tabs glass" aria-label="Režim">
     <button class="on" data-tab="explore">Průzkum</button>
     <button data-tab="map">Mapa</button>
     <button data-tab="team">Hlášení <span class="badge" id="repBadge" hidden></span></button>
-    <button disabled title="Připravujeme">Vývoj</button>
-    <button disabled title="Připravujeme">Obsah</button>
+    <button data-tab="dev">Vývoj <span class="badge" id="devBadge" hidden>!</span></button>
+    <button data-tab="content">Obsah</button>
   </nav>
   <label class="cmd glass" id="cmdBox"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
     <input id="cmd" aria-label="Příkaz" placeholder="Seed, „toxic“, „krátery“, „noc“, „mapa“…" autocomplete="off" spellcheck="false"><span class="kbd">Ctrl K</span></label>
@@ -145,5 +181,6 @@
 <script src="gen.js"></script>
 <script src="blocks.js"></script>
 <script src="explore.js"></script>
+<script src="dev.js"></script>
 </body>
 </html>

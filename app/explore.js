@@ -157,8 +157,9 @@ function applyNight(){if(!P)return;for(const x of meshes){const u=x.geometry.use
  if(stars){if(S.night)scene.add(stars);else scene.remove(stars);}}
 
 function setTab(t){S.tab=t;save();for(const b of document.querySelectorAll('.tabs button[data-tab]'))b.classList.toggle('on',b.dataset.tab===t);
- const m=t==='map',tm=t==='team';for(const id of ['mapView','mapModes','layers','zoomBox','mapBar','mapScale'])$(id).hidden=!m;
- $('teamView').hidden=!tm;$('openDrawer').hidden=m||tm;$('cmdBox').hidden=t==='explore';$('cmdBox').classList.remove('float');$('hud').hidden=m||tm;if(m||tm){$('drawer').hidden=true;closePop();}
+ const m=t==='map',tm=t==='team',pg=t==='dev'||t==='content',other=m||tm||pg;for(const id of ['mapView','mapModes','layers','zoomBox','mapBar','mapScale'])$(id).hidden=!m;
+ $('teamView').hidden=!tm;$('devView').hidden=t!=='dev';$('contentView').hidden=t!=='content';$('openDrawer').hidden=other;$('cmdBox').hidden=t==='explore';$('cmdBox').classList.remove('float');$('hud').hidden=other;if(other){$('drawer').hidden=true;closePop();}
+ window.onModTab?.(t);
  if(m&&P){mc={x:S.cx,z:S.cz};drawMap();}if(tm)loadBoard();}
 
 // ---------- map: full window, drag to pan, wheel to zoom ----------
@@ -383,8 +384,9 @@ function ctxInfo(){const pr=PRESETS.find(p=>p[0]===S.preset);return {planeta:`${
  misto:`X ${S.cx}, Z ${S.cz} · výřez ${S.size}`+(S.tab==='map'?' · mapa':''),verze:'aplikace '+($('ver').textContent.replace('verze ','')||'?'),autor:window.nomadCloud?.name||'(offline)',
  seed:S.seed,arch:S.arch,terrain:S.terrain,style:P.style,lush:P.flora.lush,cx:S.cx,cz:S.cz,size:S.size,preset:pr?pr[0]:'',tab:S.tab,
  cam:[camera.position.x,camera.position.y,camera.position.z,controls.target.x,controls.target.y,controls.target.z].map(v=>Math.round(v*10)/10),night:S.night};}
-async function openReport(){if(!$('report').hidden)return;closePop();$('menu').hidden=true;const url=await capture();shotImg=new Image();
- shotImg.onload=()=>{shapes=[];$('report').hidden=false;fitShot();drawShot();$('rBody').focus();};shotImg.src=url;
+let reportOpts={};
+async function openReport(opts){if(!$('report').hidden)return;reportOpts=opts&&opts.kind?opts:{};closePop();$('menu').hidden=true;const url=await capture();shotImg=new Image();
+ shotImg.onload=()=>{shapes=[];$('report').hidden=false;fitShot();drawShot();if(reportOpts.kind){kind=reportOpts.kind;for(const x of $('kinds').children)x.classList.toggle('on',x.dataset.k===kind);}if(reportOpts.body&&!$('rBody').value)$('rBody').value=reportOpts.body;$('rBody').focus();};shotImg.src=url;
  const c=ctxInfo();$('ctx').innerHTML=[ 'Screenshot s kresbou',c.planeta,c.misto,c.verze,'Log Minecraftu, je-li',c.autor].map(t=>`<span title="${esc(t)}">${esc(t)}</span>`).join('');}
 function closeReport(){$('report').hidden=true;$('txtIn')?.remove();}
 function fitShot(){const wrap=$('shotWrap').getBoundingClientRect(),mw=wrap.width-40,mh=wrap.height-110,s=Math.min(mw/shotImg.width,mh/shotImg.height,1);
@@ -414,13 +416,14 @@ function reportText(){const c=ctxInfo();return `[${KIND[kind][0]}] ${$('rBody').
 $('rSend').onclick=async()=>{const c=window.nomadCloud;if(!c){toast('Odeslat jde jen s připojením k týmu – použij „Jen zkopírovat“');return;}
  if(!$('rBody').value.trim()){toast('Napiš pár slov, co se děje');$('rBody').focus();return;}
  const btn=$('rSend');btn.disabled=true;btn.textContent='Odesílám…';drawShot();
- let log='';try{log=(await window.nomadApp?.logTail?.())||'';}catch(e){}
+ let log=reportOpts.log||'';if(!log)try{log=(await window.nomadApp?.logTail?.())||'';}catch(e){}
  const row={team:c.team,kind,body:$('rBody').value.trim().slice(0,4000),context:ctxInfo(),image:exportShot(1600,0.8),preview:exportShot(640,0.6),log:log.slice(-58000),author:c.name,by_id:c.uid};
  const {error}=await c.sb.from('nomad_reports').insert(row);btn.disabled=false;btn.textContent='Odeslat hlášení';
  if(error){toast('Nepodařilo se odeslat: '+error.message);return;}announce();$('rBody').value='';closeReport();toast('Odesláno – napiš Claudovi „podívej se na nová hlášení“');pollReports();pollReports();};
 $('reportBtn').onclick=()=>openReport();
 addEventListener('resize',()=>{if(!$('report').hidden&&shotImg){fitShot();drawShot();}});
 
+window.MOD={setTab,openReport,toast,copy,state:S,planet:()=>P,PRESETS,ARCHS,esc};
 // ---------- start ----------
 (async()=>{
  const [r,u,d]=await Promise.all(['room','user','db'].map(n=>(window.claude&&window.claude.use?window.claude.use(n):Promise.resolve(null)).catch(()=>null)));

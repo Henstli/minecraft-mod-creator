@@ -120,6 +120,38 @@ input[type=range]{width:100%;accent-color:var(--acc);height:26px}
 .colm .why{font-size:12px;color:var(--dim);margin-top:-6px;line-height:1.35}
 .steps{display:flex;gap:4px}.steps i{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.12)}.steps i.on{background:var(--acc)}
 .tcacts{display:flex;gap:6px}.tcacts button{flex:1;height:34px;border-radius:8px;font-size:13px;font-weight:600}
+/* Vývoj & Obsah */
+.pageview{position:fixed;inset:0;padding:80px 20px 20px;background:radial-gradient(ellipse at 20% 0%,#1b2a4a 0%,#0B0E14 60%);z-index:4;display:grid;gap:16px}
+#devView{grid-template-columns:380px minmax(0,1fr)}
+.devcol{display:flex;flex-direction:column;gap:14px;overflow-y:auto}
+.card2{border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px}
+.ch{display:flex;align-items:center;gap:8px}.ch h2{font-size:17px;flex:1}
+.stdot{width:10px;height:10px;border-radius:50%;background:#59606f}.stdot.ok{background:var(--green)}.stdot.bad{background:var(--red)}.stdot.run{background:var(--acc);animation:pul 1s ease-in-out infinite}
+@keyframes pul{50%{opacity:.35}}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px}.kv span{color:var(--dim)}.kv b{font-weight:600;text-align:right}
+.state{margin:0;font-weight:600}.small{font-size:12px;margin:0}
+.link{color:var(--cyan);text-decoration:underline;font-size:12px}
+.devright{display:flex;flex-direction:column;gap:14px;min-height:0}
+.crash{border-radius:16px;background:rgba(255,90,90,.12);border:1px solid rgba(255,90,90,.45);padding:16px;display:flex;gap:16px;align-items:center}
+.logbox{flex:1;min-height:0;border-radius:16px;background:#07090f;border:1px solid var(--line);display:flex;flex-direction:column}
+.loghead{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logbody{flex:1;overflow-y:auto;padding:10px 14px;font:12.5px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.logbody .e{color:#ff8a7a}.logbody .w{color:#ffb454}.logbody .i{color:#B9B4AA}.logbody .n{color:#7FD3FF}
+#contentView{grid-template-columns:280px minmax(0,1fr) 380px}
+.cnav,.cmain,.cside{border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:14px;overflow-y:auto;min-height:0}
+.ctabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:10px}.ctabs button{height:34px;border-radius:8px;background:var(--soft);font-size:13px}.ctabs button.on{background:var(--acc);color:#0B0E14;font-weight:600}.ctabs button[disabled]{opacity:.45;cursor:default}
+.biolist{display:flex;flex-direction:column;gap:2px}.biolist .grp{font-size:12px;color:var(--dim);font-weight:600;margin:10px 0 4px}
+.bio{display:flex;flex-direction:column;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid transparent;width:100%}.bio small{font-size:12px;color:var(--dim)}
+.bio.sel{background:rgba(255,180,84,.15);border-color:var(--acc)}
+.cmain{display:flex;flex-direction:column;gap:14px}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}.swatches span{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dim);align-items:center}.swatches i{width:56px;height:40px;border-radius:8px;border:1px solid var(--line)}
+.flist{display:flex;flex-wrap:wrap;gap:6px}.flist span{font-size:12px;padding:4px 10px;border-radius:99px;background:var(--soft)}
+.cside{display:flex;flex-direction:column;gap:14px}
+.cside .inp{flex:none;height:42px}
+.spawn{display:grid;grid-template-columns:minmax(0,1fr) 70px 34px;gap:6px;align-items:center;font-size:13px}
+.spawn input{height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);padding:0 8px;font-size:14px;width:100%}
+.spawn button{height:34px;border-radius:8px;background:var(--soft)}
+.dirty{font-size:12px;padding:4px 10px;border-radius:99px;background:rgba(255,180,84,.18);color:var(--acc)}
 /* report overlay */
 #report{position:fixed;inset:0;z-index:20;background:#05070c;display:grid;grid-template-columns:minmax(0,1fr) 420px}
 #shotWrap{position:relative;display:grid;place-items:center;padding:20px 20px 90px}
