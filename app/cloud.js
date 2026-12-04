@@ -1,8 +1,8 @@
 // Replaces the claude.ai artifact capabilities (room, user, db) with Supabase,
 // so the shared scanner code works unchanged inside the desktop app.
 (function () {
-  const URL = 'https://mfwmgnzawabxokgrzosa.supabase.co';
-  const KEY = 'sb_publishable_SxqdL_kv6h6dvBaWlwinJA_5E7RETio';
+  const URL = 'https://ddrsulubiyxbsbadnwzd.supabase.co';
+  const KEY = 'sb_publishable_TEXScnd3CSlG4TQEmzXWRw_VyUVBFXK';
   const LS = k => { try { return localStorage.getItem('nomad.' + k) || ''; } catch (e) { return ''; } };
   const SET = (k, v) => { try { localStorage.setItem('nomad.' + k, v); } catch (e) {} };
   const COLORS = ['#ff7a59', '#ffb454', '#ffd84d', '#7ee081', '#43d9c6', '#56b6ff', '#8f8cff', '#d58bff', '#ff7ab8'];
@@ -35,6 +35,7 @@
     if (ok === null) { document.getElementById('liveNote').textContent = 'Nejde se připojit k internetu. Scanner funguje i tak, jen bez sdílení.'; return false; }
     names[uid] = name; colors[uid] = LS('color');
     caps = { room: makeRoom(sb, team, name), user: makeUser(), db: makeDb(sb, team, name) };
+    window.nomadCloud = { sb, team, name, uid, color: LS('color') };
     return true;
   }
   async function safeConnect() {

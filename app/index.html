@@ -4,716 +4,144 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MOD - Minecraft MOD Creator</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-/* VOICE: a ship's planet scanner – calm, instrument-like, the planet is the hero
-   IDEA: the NMS discovery screen: a live diorama of the surface plus a survey card
-   PICTURE: the 3D voxel cut-out of the planet surface (and its survey map)
-   COLOUR and TYPE: deep space ink, the scanned planet's own sky colour as accent; Chakra Petch + IBM Plex Sans
-   LAYOUT: controls + survey card left, viewport right; stacks on phones */
-:root{color-scheme:dark;--bg:#07090f;--panel:#0e121c;--line:#1f2636;--ink:#e8ecf4;--dim:#8e98ad;--acc:#7fd3ff}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Chakra Petch",sans-serif;font-weight:600;margin:0;line-height:1.1}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<style>
-.app{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:100vh}
-aside{background:var(--panel);border-right:1px solid var(--line);padding:20px 18px;display:flex;flex-direction:column;gap:18px;max-height:100vh;overflow-y:auto}
-.brand{display:flex;align-items:center;gap:10px}
-.brand svg{flex:none}
-.brand h1{font-size:22px}
-.brand p{margin:2px 0 0;color:var(--dim);font-size:13px}
-.grp{display:grid;gap:10px}
-label{display:grid;gap:4px;font-size:13px;color:var(--dim)}
-select,input[type=text]{font:16px "IBM Plex Sans",sans-serif;color:var(--ink);background:#141a27;border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
-select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.row{display:flex;gap:8px;align-items:end}
-.row>*{flex:1}
-button{font:600 15px "Chakra Petch",sans-serif;color:var(--ink);background:#18202f;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
-button:hover{border-color:var(--acc)}
-button.on{background:var(--acc);color:#071018;border-color:var(--acc)}
-.seg{display:flex;gap:6px}.seg button{flex:1}
-input[type=range]{width:100%;accent-color:var(--acc);height:28px}
-.check{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px}
-.check input{width:18px;height:18px;accent-color:var(--acc)}
-</style>
-<style>
-#login{position:fixed;inset:0;background:#05070cdd;display:grid;place-items:center;z-index:20;padding:16px}
-#login[hidden]{display:none}
-#login form{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;display:grid;gap:14px}
-#login h2{font-size:24px}#login p{margin:0;color:var(--dim);font-size:14px}
-#lgErr{color:#ff8a7a;font-size:14px;min-height:1em}
-#upd{position:fixed;right:16px;bottom:16px;z-index:15;display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:10px 12px;font-size:14px}
-#upd[hidden]{display:none}
-</style>
+<div id="stage"><canvas id="gl"></canvas></div>
+
+<div id="mapView" hidden><canvas id="map" width="640" height="640"></canvas></div>
+<aside id="layers" class="glass" hidden aria-label="Vrstvy mapy">
+  <h2>Vrstvy</h2>
+  <label class="chk"><input type="radio" name="layer" value="biomy" checked> Biomy a barvy</label>
+  <label class="chk"><input type="radio" name="layer" value="vyska"> Výška terénu</label>
+  <label class="chk"><input type="radio" name="layer" value="porost"> Hustota porostu</label>
+  <div style="height:1px;background:var(--line)"></div>
+  <label class="chk"><input type="checkbox" id="lyPeople" checked> Pozorovatelé</label>
+  <label class="chk"><input type="checkbox" id="lySaved" checked> Uložená místa</label>
+  <label class="chk"><input type="checkbox" id="lyChunks"> Mřížka chunků</label>
+  <div style="height:1px;background:var(--line)"></div>
+  <span class="lbl">Biomy na této planetě</span>
+  <div class="leg" id="legend"></div>
+</aside>
+<div id="zoomBox" hidden>
+  <button class="btn ico glass" id="zIn" aria-label="Přiblížit">+</button>
+  <button class="btn ico glass" id="zOut" aria-label="Oddálit">−</button>
+  <button class="btn ico glass" id="zMe" aria-label="Na můj výřez">◎</button>
+</div>
+<div id="mapBar" class="glass" hidden><span id="mapInfo">Klikni na mapu</span><span style="width:1px;height:24px;background:var(--line)"></span>
+  <button class="btn pri" id="mGo">Ukázat ve 3D</button><button class="btn" id="mSave">Uložit místo</button><button class="btn" id="mTp">Kopírovat /tp</button></div>
+<div id="mapScale" class="glass" hidden></div>
+
+<section id="teamView" hidden aria-label="Tým a úkoly">
+  <div style="display:flex;flex-direction:column;gap:12px;min-height:0">
+    <div style="display:flex;align-items:center;gap:12px"><h1 style="font-size:24px">Úkoly týmu</h1><span class="muted" style="font-size:13px">Hlášení z aplikace se sem řadí samy</span>
+      <span class="right"><label class="chk"><input type="checkbox" id="onlyMine"> Jen moje</label><button class="btn cy" id="newReport2">Nové hlášení</button></span></div>
+    <div class="board" id="board"></div>
+  </div>
+  <aside class="feed" id="detail"><h2 style="font-size:16px">Detail</h2><p class="muted" style="margin:0">Klikni na kartu a uvidíš celé hlášení se screenshotem.</p></aside>
+</section>
+
+<header>
+  <span class="logo">MOD</span>
+  <nav class="tabs glass" aria-label="Režim">
+    <button class="on" data-tab="explore">Průzkum</button>
+    <button data-tab="map">Mapa</button>
+    <button data-tab="team">Tým</button>
+    <button disabled title="Připravujeme">Vývoj</button>
+    <button disabled title="Připravujeme">Obsah</button>
+  </nav>
+  <label class="cmd glass"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="cmd" aria-label="Příkaz" placeholder="Seed, „toxic“, „krátery“, „noc“, „mapa“…" autocomplete="off" spellcheck="false"><span class="kbd">Ctrl K</span></label>
+  <div class="right">
+    <span class="pill glass" id="followPill" hidden><span id="followTxt"></span><button class="btn" style="height:26px;padding:0 8px;font-size:12px" id="stopFollow">Přestat</button></span>
+    <button class="pill glass" id="peopleBtn" aria-haspopup="menu"><span class="dot" id="liveDot"></span><span class="avs" id="avs"></span><span id="liveCount">offline</span></button>
+    <button class="btn cy" id="reportBtn" title="Zkratka F8"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Nahlásit Claudovi</button>
+  </div>
+</header>
+
+<section id="hud" aria-label="Planeta">
+  <span id="hudKicker"></span>
+  <h1 id="hudName">Planeta</h1>
+  <div class="stats">
+    <div class="stat glass"><span>Terén</span><b id="stTer"></b></div>
+    <div class="stat glass"><span>Porost</span><b id="stFlo"></b></div>
+    <div class="stat glass"><span>Nebezpečí</span><b id="stHaz"></b></div>
+    <div class="stat glass"><span>Fauna</span><b id="stFau"></b></div>
+  </div>
+  <div class="acts">
+    <button class="btn big pri" id="nextPl">Další planeta</button>
+    <button class="btn big" id="savePl">Uložit</button>
+    <button class="btn big" id="toMap">Mapa</button>
+    <button class="btn big ico" id="dayNight" aria-label="Den / noc"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg></button>
+    <button class="btn big" id="openDrawer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Nastavení</button>
+  </div>
+</section>
+
+<aside id="drawer" class="glass" hidden aria-label="Nastavení planety">
+  <div class="dhead"><div class="dtabs" role="tablist"><button class="on" data-dt="set">Nastavení</button><button data-dt="saved">Uložené <span id="savedCount" class="muted"></span></button></div><button class="x" id="closeDrawer" aria-label="Zavřít">×</button></div>
+  <div class="dbody" id="dSet">
+    <div class="field"><span class="lbl">Typ planety</span><button class="picker" id="pickArch" aria-haspopup="listbox"></button></div>
+    <div class="field"><span class="lbl">Seed</span><div class="inrow"><input class="inp" id="seed" inputmode="numeric" autocomplete="off" aria-label="Seed"><button class="btn" id="dice" aria-label="Náhodný seed" style="width:42px;padding:0">⟳</button><button class="btn" id="copySeed">Kopírovat</button></div></div>
+    <div class="field"><span class="lbl">Terén</span><button class="picker" id="pickTerr" aria-haspopup="listbox"></button></div>
+    <div class="field"><span class="lbl" style="display:flex;justify-content:space-between">Hustota porostu <b id="lushVal" style="color:var(--ink)"></b></span>
+      <input type="range" id="lush" min="0" max="100" aria-label="Hustota porostu"><label class="chk"><input type="checkbox" id="lushAuto"> Určí seed</label></div>
+    <div class="field"><span class="lbl">Velikost výřezu</span><div class="seg" id="sizeSeg"><button data-s="96">96</button><button data-s="128">128</button><button data-s="192">192 bloků</button></div>
+      <label class="chk"><input type="checkbox" id="caves" checked> Zobrazit jeskyně u povrchu</label></div>
+    <div class="field"><span class="lbl">Spolupráce</span><label class="chk"><input type="checkbox" id="syncOn" checked> Měnit planetu společně s týmem</label></div>
+  </div>
+  <div class="dbody" id="dSaved" hidden><div class="saved" id="saved"></div></div>
+  <div class="dfoot"><span class="lbl">Ve hře na stejné místo</span><div class="inrow"><span class="code" id="tp"></span><button class="btn" id="copyTp">Kopírovat</button></div></div>
+</aside>
+
+<div id="pop" role="dialog" hidden>
+  <label class="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="popQ" autocomplete="off" aria-label="Hledat"></label>
+  <div class="chips" id="popChips"></div>
+  <div class="opts" id="popList" role="listbox"></div>
+  <span class="muted" style="font-size:12px;padding:2px 8px" id="popNote"></span>
+</div>
+
+<div id="menu" class="glass" role="menu" hidden><div id="menuPeople"></div><div class="mh">Aplikace</div><button id="account">Účet a kód týmu</button><button id="updBtn">Zkontrolovat aktualizace</button><span class="mh" id="ver">vývojová verze</span></div>
+
+<section id="report" hidden aria-label="Nahlásit Claudovi">
+  <div id="shotWrap"><canvas id="shot"></canvas>
+    <div id="tools" class="glass" role="toolbar" aria-label="Kreslení">
+      <button data-tool="arrow" class="on" aria-label="Šipka">↗</button><button data-tool="circle" aria-label="Kroužek">◯</button><button data-tool="pen" aria-label="Tužka">✎</button><button data-tool="text" aria-label="Text" style="font-weight:700">T</button>
+      <span style="width:1px;height:28px;background:var(--line);margin:0 4px"></span><button id="undo" aria-label="Zpět">↶</button>
+      <span class="muted" style="font-size:13px;padding:0 8px">Zakroužkuj, co je špatně</span></div>
+  </div>
+  <div id="rside">
+    <div style="display:flex;align-items:center"><h2 style="font-size:22px">Nahlásit Claudovi</h2><button class="x" id="rClose" aria-label="Zavřít">×</button></div>
+    <div class="kinds" id="kinds"><button data-k="chyba" class="on">Chyba</button><button data-k="vzhled">Vzhled</button><button data-k="napad">Nápad</button><button data-k="pad">Pád hry</button></div>
+    <label class="field"><span class="lbl">Co se děje</span><textarea id="rBody" placeholder="Např. čepice sloupu visí ve vzduchu, sloup pod ní chybí."></textarea></label>
+    <div class="field"><span class="lbl">Přiloží se vždy automaticky</span><div class="ctx" id="ctx"></div></div>
+    <div class="info">Hlášení se uloží do týmového seznamu. Claude si ho přečte sám, stačí mu v chatu napsat <b>„podívej se na nová hlášení“</b>.</div>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px">
+      <button class="btn big cy" id="rSend">Odeslat hlášení</button>
+      <button class="btn" id="rCopy" style="height:44px">Jen zkopírovat obrázek a text do schránky</button>
+      <span class="muted" style="font-size:12px">Zkratka kdekoli v aplikaci: F8</span>
+    </div>
+  </div>
+</section>
+
+<div class="over" id="over"><div><span id="overT">Skenuji planetu…</span><div class="bar"><i id="overBar" style="width:0%"></i></div></div></div>
+<div id="toast" class="glass" hidden></div>
 <div id="login" hidden role="dialog" aria-modal="true" aria-labelledby="lgT"><form id="lgForm">
-  <h2 id="lgT">Vítej v MOD</h2>
-  <p>Napiš svoje jméno a kód týmu, který jsi dostal. Uvidíte se pak s kamarádem naživo a budete mít společně uložené planety.</p>
+  <h2 id="lgT" style="font-size:24px">Vítej v MOD</h2>
+  <p class="muted" style="margin:0;font-size:14px">Napiš svoje jméno a kód týmu. Uvidíte se pak s kamarádem naživo, budete mít společné planety a hlášení.</p>
   <label>Tvoje jméno<input type="text" id="lgName" maxlength="30" autocomplete="nickname"></label>
   <label>Kód týmu<input type="text" id="lgCode" maxlength="60" autocomplete="off" spellcheck="false" placeholder="NOMAD-XXXXX-XXXXX-XXXXX-XXXXX"></label>
   <div id="lgErr"></div>
-  <div class="row"><button type="button" id="lgSkip">Pokračovat bez sdílení</button><button type="submit" class="on">Připojit</button></div>
+  <div class="inrow"><button type="button" class="btn" id="lgSkip" style="flex:1">Bez sdílení</button><button type="submit" class="btn pri" style="flex:1">Připojit</button></div>
 </form></div>
-<div id="upd" hidden><span></span><button hidden>Restartovat a aktualizovat</button></div>
-<div class="app">
-<aside>
-  <div class="brand">
-    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="#2a3550"/></linearGradient></defs><rect x="8" y="8" width="24" height="24" rx="3" fill="url(#g)" transform="rotate(12 20 20)"/><ellipse cx="20" cy="20" rx="18" ry="6" fill="none" stroke="var(--acc)" stroke-width="1.5" opacity=".7" transform="rotate(-18 20 20)"/></svg>
-    <div><h1>MOD</h1><p>Minecraft MOD Creator · Planet Scanner · <span id="ver">vývojová verze</span></p><button id="updBtn" hidden style="margin-top:6px;min-height:34px;font-size:13px;padding:0 10px">Zkontrolovat aktualizace</button></div>
-  </div>
-<style>
-.live{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;background:#0b0f18}
-.liveHead{display:flex;align-items:center;gap:8px}
-.liveHead b{font:600 16px "Chakra Petch",sans-serif}
-.liveHead .note{margin-left:auto}
-.dot{width:9px;height:9px;border-radius:50%;background:#59606f;flex:none}
-.dot.on{background:#43e08a;box-shadow:0 0 0 3px #43e08a33}
-.people{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.people li{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:center;font-size:13px}
-.people img{width:30px;height:30px;border-radius:50%;border:2px solid var(--pc,#fff)}
-.people .nm{color:var(--ink);font-weight:500;font-size:14px;display:block}
-.people .st{color:var(--dim);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.people button{min-height:34px;font-size:13px;padding:0 10px}
-.saved{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.saved li{border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:6px;font-size:13px}
-.saved .top{display:flex;gap:8px;align-items:center}
-.saved .top b{flex:1;font-weight:500;color:var(--ink)}
-.saved img{width:20px;height:20px;border-radius:50%}
-.saved input{font-size:16px;min-height:38px;padding:6px 8px}
-.saved .acts{display:flex;gap:6px}.saved .acts button{min-height:34px;font-size:13px;flex:1}
-</style>
-  <section class="live" aria-label="Spolupráce">
-    <div class="liveHead"><span class="dot" id="liveDot"></span><b>Spolu naživo</b><span class="note" id="liveCount">připojuji…</span></div>
-    <ul class="people" id="people"></ul>
-    <label class="check"><input type="checkbox" id="syncOn" checked> Měnit planetu společně</label>
-    <div class="row"><button id="savePl" disabled>Uložit planetu</button><button id="toClaude" hidden>Poslat Claudovi</button></div>
-    <button id="account">Účet a kód týmu</button>
-    <p class="note" id="liveNote">Když má scanner otevřený i kamarád, vidíte se tu navzájem a můžete sledovat pohled toho druhého.</p>
-  </section>
-  <div class="grp">
-    <label>Testovací planeta<select id="preset"></select></label>
-    <div class="row">
-      <label>Typ<select id="arch"><option value="paradise">Paradise</option><option value="toxic">Toxic</option><option value="frozen">Frozen</option></select></label>
-      <label>Terén<select id="terrain"></select></label>
-    </div>
-    <div class="row">
-      <label>Seed<input type="text" id="seed" inputmode="numeric" autocomplete="off"></label>
-      <button id="dice" title="Náhodná planeta" style="flex:0 0 auto">Náhodná</button>
-    </div>
-    <label class="check"><input type="checkbox" id="lushAuto"> Hustotu porostu určí seed</label>
-    <label>Hustota porostu: <b id="lushVal" style="color:var(--ink)"></b><input type="range" id="lush" min="0" max="100" step="1"></label>
-    <div class="row">
-      <label>Velikost výřezu<select id="size"><option value="64">64 × 64</option><option value="96" selected>96 × 96</option><option value="128">128 × 128</option></select></label>
-      <div class="seg" role="group" aria-label="Denní doba"><button id="day" class="on">Den</button><button id="night">Noc</button></div>
-    </div>
-  </div>
-<style>
-.card{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px;background:#0b0f18}
-.card h2{font-size:20px}
-.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:0}
-.facts dt{color:var(--dim)}.facts dd{margin:0;text-align:right}
-.sw{display:flex;gap:6px;flex-wrap:wrap}
-.sw span{display:grid;gap:3px;font-size:12px;color:var(--dim);text-align:center;width:52px}
-.sw i{display:block;height:28px;border-radius:6px;border:1px solid #ffffff22}
-.sp{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.sp li{display:grid;grid-template-columns:42px 1fr;gap:10px;align-items:center;font-size:13px;color:var(--dim)}
-.sp b{color:var(--ink);font-weight:500;display:block;font-size:14px}
-.chip{display:grid;grid-template-rows:1fr 2fr 1fr;width:42px;height:42px;border-radius:6px;overflow:hidden;border:1px solid #ffffff22}
-.cover{display:flex;flex-wrap:wrap;gap:6px}
-.cover span{font-size:12px;padding:3px 8px;border-radius:99px;background:#18202f;border:1px solid var(--line)}
-.tp{display:flex;gap:6px;align-items:center}
-.tp code{flex:1;font-size:13px;background:#141a27;border:1px solid var(--line);border-radius:6px;padding:8px;overflow-x:auto;white-space:nowrap}
-.tp button{min-height:36px;font-size:13px}
-.note{font-size:12px;color:var(--dim);margin:0}
-.bar{height:6px;border-radius:9px;background:#18202f;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
-</style>
-  <section class="card" aria-live="polite">
-    <div><h2 id="cTitle">Planeta</h2><div id="cSub" class="note"></div></div>
-    <dl class="facts" id="facts"></dl>
-    <div><div class="note" style="margin-bottom:6px">Barvy planety</div><div class="sw" id="sw"></div></div>
-    <div><div class="note" style="margin-bottom:6px">Druhy rostlin (stonek / koruna / světlo)</div><ul class="sp" id="species"></ul></div>
-    <div><div class="note" style="margin-bottom:6px">Pokryv země</div><div class="cover" id="cover"></div></div>
-    <div id="tpBox"><div class="note" style="margin-bottom:6px">Ve hře na stejné místo</div><div class="tp"><code id="tp"></code><button id="copy">Kopírovat</button></div></div>
-  </section>
-  <section class="card" aria-label="Uložené planety">
-    <h2 style="font-size:18px">Uložené planety</h2>
-    <ul class="saved" id="saved"><li class="note">Zatím nic. Najdi hezkou planetu a dej „Uložit planetu“.</li></ul>
-  </section>
-  <p class="note">Terén, biomy, barvy i rostliny se počítají stejnou matematikou jako v modu. Chybí rudy, jezera a hluboké jeskyně a zvířata se neukazují. U náhodných seedů jde o návrh nové planety, která ve hře zatím není.</p>
-</aside>
-<style>
-main{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);min-height:100vh}
-.tabs{display:flex;gap:6px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel);align-items:center;flex-wrap:wrap}
-.tabs .hint{margin-left:auto;font-size:13px;color:var(--dim)}
-.view{position:relative;min-height:420px;background:#000}
-#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#mapWrap{position:absolute;inset:0;display:none;place-items:center;background:#05070c;overflow:auto}
-#map{image-rendering:pixelated;max-width:100%;max-height:100%;cursor:crosshair;border:1px solid var(--line)}
-.over{position:absolute;inset:0;display:grid;place-items:center;background:#07090fcc;font:600 18px "Chakra Petch",sans-serif;pointer-events:none;opacity:0;transition:opacity .2s}
-.over.show{opacity:1}
-.over div{display:grid;gap:10px;justify-items:center}
-.over .bar{width:220px}
-.legend{position:absolute;left:12px;bottom:12px;font-size:12px;color:#fff;background:#0009;padding:6px 10px;border-radius:6px;pointer-events:none}
-@media(max-width:860px){.app{grid-template-columns:1fr}aside{max-height:none;border-right:0;border-bottom:1px solid var(--line);order:2}main{min-height:70vh;order:1}.view{min-height:60vh}}
-</style>
-<main>
-  <div class="tabs">
-    <button id="t3d" class="on">3D povrch</button><button id="tmap">Mapa planety</button>
-    <span class="hint" id="hint">Táhni pro otáčení, kolečkem přibliž</span>
-  </div>
-  <div class="view">
-    <canvas id="gl"></canvas>
-    <div id="mapWrap"><canvas id="map" width="512" height="512"></canvas></div>
-    <div class="legend" id="legend"></div>
-    <div class="over" id="over"><div><span id="overT">Skenuji planetu…</span><div class="bar"><i id="overBar" style="width:0%"></i></div></div></div>
-  </div>
-</main>
-</div>
+<div id="upd" hidden><span></span><button class="btn pri" hidden>Restartovat a aktualizovat</button></div>
+<span id="liveNote" hidden></span>
+
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="cloud.js"></script>
-<script>// ===== Port of the Nomad planet generator (Minecraft/Java maths) =====
-const MASK48=(1n<<48n)-1n, MULT=0x5DEECE66Dn;
-const L=x=>BigInt.asIntN(64,BigInt(x)), U=x=>BigInt.asUintN(64,x);
-class JRandom{
-  constructor(seed){this.s=(L(seed)^MULT)&MASK48;}
-  next(bits){this.s=(this.s*MULT+0xBn)&MASK48;return Number(BigInt.asIntN(32,this.s>>BigInt(48-bits)));}
-  nextInt(b){ if((b&(b-1))===0) return Number((BigInt(b)*BigInt(this.next(31)))>>31n);
-    let i,j; do{i=this.next(31);j=i%b;}while(i-j+(b-1)>2147483647); return j;}
-  nextDouble(){return (this.next(26)*134217728+this.next(27))*1.1102230246251565e-16;}
-  nextFloat(){return this.next(24)/16777216;}
-  nextBoolean(){return this.next(1)!==0;}
-}
-const GRAD=[[1,1,0],[-1,1,0],[1,-1,0],[-1,-1,0],[1,0,1],[-1,0,1],[1,0,-1],[-1,0,-1],[0,1,1],[0,-1,1],[0,1,-1],[0,-1,-1],[1,1,0],[0,-1,1],[-1,1,0],[0,-1,-1]];
-const S3=Math.sqrt(3),F2=0.5*(S3-1),G2=(3-S3)/6;
-class Simplex{
-  constructor(r){r.nextDouble();r.nextDouble();r.nextDouble();const p=new Int32Array(512);
-    for(let i=0;i<256;i++)p[i]=i;
-    for(let i=0;i<256;i++){const j=r.nextInt(256-i),k=p[i];p[i]=p[j+i];p[j+i]=k;}
-    this.p=p;}
-  P(i){return this.p[i&255];}
-  c(g,x,y,z,o){let d=o-x*x-y*y-z*z;if(d<0)return 0;d*=d;const G=GRAD[g];return d*d*(G[0]*x+G[1]*y+G[2]*z);}
-  v2(x,y){const d=(x+y)*F2,i=Math.floor(x+d),j=Math.floor(y+d),e=(i+j)*G2,h=x-(i-e),k=y-(j-e);
-    let l,m;if(h>k){l=1;m=0}else{l=0;m=1}
-    const n=h-l+G2,o=k-m+G2,q=h-1+2*G2,r=k-1+2*G2,s=i&255,t=j&255;
-    const u=this.P(s+this.P(t))%12,v=this.P(s+l+this.P(t+m))%12,w=this.P(s+1+this.P(t+1))%12;
-    return 70*(this.c(u,h,k,0,0.5)+this.c(v,n,o,0,0.5)+this.c(w,q,r,0,0.5));}
-  v3(x,y,z){const e=(x+y+z)/3,i=Math.floor(x+e),j=Math.floor(y+e),k=Math.floor(z+e),g=(i+j+k)/6;
-    const o=x-(i-g),p=y-(j-g),q=z-(k-g);let r,s,t,u,v,w;
-    if(o>=p){if(p>=q){r=1;s=0;t=0;u=1;v=1;w=0}else if(o>=q){r=1;s=0;t=0;u=1;v=0;w=1}else{r=0;s=0;t=1;u=1;v=0;w=1}}
-    else{if(p<q){r=0;s=0;t=1;u=0;v=1;w=1}else if(o<q){r=0;s=1;t=0;u=0;v=1;w=1}else{r=0;s=1;t=0;u=1;v=1;w=0}}
-    const G3=1/6,x1=o-r+G3,y1=p-s+G3,z1=q-t+G3,x2=o-u+2*G3,y2=p-v+2*G3,z2=q-w+2*G3,x3=o-1+0.5,y3=p-1+0.5,z3=q-1+0.5;
-    const ii=i&255,jj=j&255,kk=k&255;
-    const g0=this.P(ii+this.P(jj+this.P(kk)))%12,g1=this.P(ii+r+this.P(jj+s+this.P(kk+t)))%12,
-      g2=this.P(ii+u+this.P(jj+v+this.P(kk+w)))%12,g3=this.P(ii+1+this.P(jj+1+this.P(kk+1)))%12;
-    return 32*(this.c(g0,o,p,q,0.6)+this.c(g1,x1,y1,z1,0.6)+this.c(g2,x2,y2,z2,0.6)+this.c(g3,x3,y3,z3,0.6));}
-}
-const C1=L(0x9E3779B97F4A7C15n),C2=L(0xC2B2AE3D27D4EB4Fn),C3=L(0xBF58476D1CE4E5B9n),C4=L(0x94D049BB133111EBn);
-function mixHash(seed,x,z){let h=L(seed)^L(BigInt(x)*C1)^L(BigInt(z)*C2);
-  h=L((h^(U(h)>>30n))*C3);h=L((h^(U(h)>>27n))*C4);return h^(U(h)>>31n);}
-const bits=(h,sh,m)=>Number((U(h)>>BigInt(sh))&BigInt(m));
-const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(t,a,b)=>a+t*(b-a);
-
-// ---- colours
-function hsvToRgb(h,s,v){const i=Math.trunc(h*6)%6,f=h*6-i,p=v*(1-s),q=v*(1-f*s),t=v*(1-(1-f)*s);
-  let r,g,b;switch(i){case 0:r=v;g=t;b=p;break;case 1:r=q;g=v;b=p;break;case 2:r=p;g=v;b=t;break;case 3:r=p;g=q;b=v;break;case 4:r=t;g=p;b=v;break;default:r=v;g=p;b=q}
-  return (clamp(Math.trunc(r*255),0,255)<<16)|(clamp(Math.trunc(g*255),0,255)<<8)|clamp(Math.trunc(b*255),0,255);}
-const wrap=h=>((h%1)+1)%1, hsv=(h,s,v)=>hsvToRgb(wrap(h),clamp(s,0,1),clamp(v,0,1));
-function mixc(a,b,t){return (Math.trunc(lerp(t,(a>>16)&255,(b>>16)&255))<<16)|(Math.trunc(lerp(t,(a>>8)&255,(b>>8)&255))<<8)|Math.trunc(lerp(t,a&255,b&255));}
-const darker=(c,f)=>mixc(0,c,f);
-function palette(seed,arch){const r=new JRandom(L(L(seed)*31n+7n));let P;
-  if(arch==='paradise'){const gh=r.nextFloat(),gs=0.45+r.nextFloat()*0.3,gv=0.6+r.nextFloat()*0.25;
-    const fh=gh+(r.nextBoolean()?1:-1)*(0.05+r.nextFloat()*0.2);
-    const water=hsv(r.nextFloat(),0.55+r.nextFloat()*0.25,0.7+r.nextFloat()*0.2);
-    const skyH=r.nextBoolean()?r.nextFloat():gh+0.5;const sky=hsv(skyH,0.3+r.nextFloat()*0.25,0.92+r.nextFloat()*0.08);
-    P=[wrap(gh),gs,gv,wrap(fh),Math.min(1,gs+0.1),gv-0.08,water,darker(water,0.25),sky,mixc(sky,0xFFFFFF,0.35)];}
-  else if(arch==='toxic'){const gh=r.nextFloat()<0.65?0.13+r.nextFloat()*0.17:0.75+r.nextFloat()*0.13;
-    const gs=0.45+r.nextFloat()*0.3,gv=0.45+r.nextFloat()*0.2,fh=gh+(r.nextFloat()-0.5)*0.1;
-    const water=hsv(0.17+r.nextFloat()*0.13,0.7+r.nextFloat()*0.2,0.65+r.nextFloat()*0.15);
-    const sky=hsv(gh+(r.nextFloat()-0.5)*0.1,0.35+r.nextFloat()*0.2,0.65+r.nextFloat()*0.15);
-    P=[wrap(gh),gs,gv,wrap(fh),gs,gv-0.1,water,darker(water,0.3),sky,mixc(sky,hsv(gh,gs,gv),0.3)];}
-  else{const gh=0.45+r.nextFloat()*0.23,gs=0.15+r.nextFloat()*0.3,gv=0.75+r.nextFloat()*0.17,fh=0.5+r.nextFloat()*0.2;
-    const water=hsv(0.55+r.nextFloat()*0.13,0.6+r.nextFloat()*0.25,0.6+r.nextFloat()*0.2);
-    const skyH=r.nextBoolean()?0.55+r.nextFloat()*0.15:0.75+r.nextFloat()*0.1;const sky=hsv(skyH,0.15+r.nextFloat()*0.2,0.95);
-    P=[wrap(gh),gs,gv,wrap(fh),0.2+r.nextFloat()*0.3,0.8+r.nextFloat()*0.15,water,darker(water,0.3),sky,mixc(sky,0xFFFFFF,0.5)];}
-  const [grassH,grassS,grassV,foliageH,foliageS,foliageV,water,waterFog,sky,fog]=P;
-  const cr=new JRandom(L(seed)^0x51A7E77En),hn=new Simplex(cr),vn=new Simplex(cr);
-  return {grassH,grassS,grassV,foliageH,foliageS,foliageV,water,waterFog,sky,fog,
-    grassAt:(x,z)=>hsv(grassH+hn.v2(x/220,z/220)*0.03,grassS,clamp(grassV+vn.v2(x/60,z/60)*0.05,0,1)),
-    foliageAt:(x,z)=>hsv(foliageH+hn.v2(x/220+100,z/220)*0.03,foliageS,clamp(foliageV+vn.v2(x/60,z/60+100)*0.05,0,1))};
-}
-
-// ---- archetypes, biomes, terrain styles
-const ARCH={paradise:{top:'grass_block',under:'dirt',shore:'sand',seabed:'sand',base:70,amp:34},
-  toxic:{top:'mycelium',under:'dirt',shore:'mud',seabed:'mud',base:67,amp:22},
-  frozen:{top:'snow_block',under:'packed_ice',shore:'snow_block',seabed:'gravel',base:72,amp:52}};
-const BIOMES={paradise:{'azure_meadow':0,'violet_canopy':0,'golden_savanna':0,'rainbow_grove':0,'emerald_jungle':0},
-  toxic:{'spore_wastes':['mycelium','dirt'],'acid_bog':['mud','mud'],'fungal_thicket':0,'dead_marsh':['grass_block','dirt']},
-  frozen:{'glacier_fields':['packed_ice','packed_ice'],'crystal_tundra':['grass_block','dirt'],'frost_pines':['grass_block','dirt'],'aurora_vale':['grass_block','dirt']}};
-const STYLES=['auto','rolling','mountainous','canyons','craters','pillars','arches','floating_islands','wetlands'];
-function pickStyle(seed,arch){let s,w;
-  if(arch==='toxic'){s=['wetlands','rolling','craters','arches','pillars','floating_islands','canyons'];w=[3,2,2,2,1,1,1];}
-  else if(arch==='frozen'){s=['mountainous','canyons','craters','pillars','floating_islands','rolling'];w=[3,2,2,1,1,1];}
-  else{s=['rolling','mountainous','pillars','arches','floating_islands','canyons','wetlands'];w=[3,2,2,2,2,1,1];}
-  let roll=new JRandom(L(seed)^0x7E44A1n).nextInt(w.reduce((a,b)=>a+b));
-  for(let i=0;i<s.length;i++){roll-=w[i];if(roll<0)return s[i];}return 'rolling';}
-
-const SEA=63,MINY=-64,HEIGHT=384;
-class Planet{
-  constructor(seed,arch,terrain,lush){
-    this.seed=L(seed);this.arch=arch;this.A=ARCH[arch];
-    this.style=(!terrain||terrain==='auto')?pickStyle(this.seed,arch):terrain;
-    const r=new JRandom(this.seed);const nn=()=>new Simplex(r);
-    this.cont=[nn(),nn(),nn()];this.hills=[nn(),nn(),nn()];
-    [this.ridges,this.detail,this.caveA,this.caveB,this.cheese,this.canyon,this.arch3,this.island,this.islandTop]=[nn(),nn(),nn(),nn(),nn(),nn(),nn(),nn(),nn()];
-    this.contScale=450+r.nextInt(400);this.hillScale=90+r.nextInt(80);
-    this.mountain=0.6+r.nextDouble()*1.2;this.seaOff=-0.25+r.nextDouble()*0.5;
-    // biome source
-    const br=new JRandom(this.seed^0x5DEECE66Dn);this.warpX=new Simplex(br);this.warpZ=new Simplex(br);
-    const names=Object.keys(BIOMES[arch]).map(n=>'nomad:'+arch+'/'+n).sort();
-    const jr=new JRandom(this.seed);for(let i=names.length;i>1;i--){const j=jr.nextInt(i);[names[i-1],names[j]]=[names[j],names[i-1]];}
-    const fm=Number(((this.seed%2n)+2n)%2n);this.biomes=names.slice(0,Math.min(names.length,2+fm)).map(n=>n.split('/')[1]);
-    this.pal=palette(this.seed,arch);
-    this.flora=new Flora(this.seed,arch,lush);
-    this.cellCache=new Map();
-  }
-  fbm(ns,x,z){let s=0,a=1,f=1,n=0;for(const q of ns){s+=q.v2(x*f,z*f)*a;n+=a;a*=0.5;f*=2;}return s/n;}
-  biomeAt(x,z){const R=640;
-    const wx=x+this.warpX.v2(x/220,z/220)*R*0.35+this.warpX.v2(x/60,z/60)*12;
-    const wz=z+this.warpZ.v2(x/220,z/220)*R*0.35+this.warpZ.v2(x/60,z/60)*12;
-    const cx=Math.floor(wx/R),cz=Math.floor(wz/R);let best=Infinity,bh=0n;
-    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const k='b'+(cx+dx)+','+(cz+dz);let h=this.cellCache.get(k);
-      if(h===undefined){h=mixHash(this.seed,cx+dx,cz+dz);this.cellCache.set(k,h);}
-      const px=(cx+dx+bits(h,0,0xFFFF)/65535)*R,pz=(cz+dz+bits(h,16,0xFFFF)/65535)*R,d=(px-wx)**2+(pz-wz)**2;
-      if(d<best){best=d;bh=h;}}
-    return this.biomes[Number(U(bh)>>32n)%this.biomes.length];}
-  surfaceOf(biome){const s=BIOMES[this.arch][biome];if(s)return s;return [this.A.top,this.A.under];}
-  baseHeight(x,z){const st=this.style;
-    const c=this.fbm(this.cont,x/this.contScale,z/this.contScale)+this.seaOff,h=this.fbm(this.hills,x/this.hillScale,z/this.hillScale),d=this.detail.v2(x/24,z/24);
-    if(st==='wetlands')return SEA+0.5+c*6+h*4+d*1.2;
-    let am=1,mm=1;if(st==='rolling'||st==='pillars'||st==='arches'){am=0.55;mm=0.3;}if(st==='mountainous'){am=1.5;mm=2.2;}
-    const r=1-Math.abs(this.ridges.v2(x/260,z/260)),amp=this.A.amp*am,land=Math.max(0,c);
-    let y=this.A.base+c*amp*0.75+h*amp*0.3*(0.4+land)+r*r*amp*this.mountain*mm*land*land*2+d*1.8;
-    if(st==='canyons'){y+=22;const n=this.canyon.v2(x/180,z/180),w=0.09;if(Math.abs(n)<w)y-=45*Math.sqrt(1-Math.abs(n)/w);}
-    if(st==='craters')y+=this.crater(x,z);
-    return y;}
-  cell(tag,salt,cx,cz){const k=tag+cx+','+cz;let h=this.cellCache.get(k);if(h===undefined){h=mixHash(this.seed+BigInt(salt),cx,cz);this.cellCache.set(k,h);}return h;}
-  crater(x,z){const S=260,cx=Math.floor(x/S),cz=Math.floor(z/S);let off=0;
-    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const h=this.cell('c',11,cx+dx,cz+dz);if(bits(h,0,0xFF)>150)continue;
-      const px=(cx+dx)*S+bits(h,8,0xFF)/255*S,pz=(cz+dz)*S+bits(h,16,0xFF)/255*S,rad=18+bits(h,24,0x3F),dep=rad*0.45;
-      const d=Math.sqrt((x-px)**2+(z-pz)**2)/rad;if(d<1)off-=dep*(1-d*d);else if(d<1.35)off+=dep*0.35*(1-(d-1)/0.35);}
-    return off;}
-  pillarCell(cx,cz){const k='P'+cx+','+cz;if(this.cellCache.has(k))return this.cellCache.get(k);
-    const S=30,h=this.cell('p',23,cx,cz);let p=null;
-    if(bits(h,0,0xFF)<=80){const px=cx*S+6+bits(h,8,0xFF)/255*(S-12),pz=cz*S+6+bits(h,16,0xFF)/255*(S-12);
-      const radius=2+bits(h,24,3),height=18+Number((U(h)>>28n)%55n),capR=bits(h,40,1)===0?radius+2+bits(h,42,3):radius;
-      const base=Math.trunc(this.baseHeight(Math.trunc(px),Math.trunc(pz)));
-      p={x:px,z:pz,radius,top:Math.max(base,SEA)+height,capR,capT:3+bits(h,45,1)};}
-    this.cellCache.set(k,p);return p;}
-  pillarNear(x,z){if(this.style!=='pillars')return null;const S=30,cx=Math.floor(x/S),cz=Math.floor(z/S);let best=null,bd=Infinity;
-    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const p=this.pillarCell(cx+dx,cz+dz);if(!p)continue;
-      const d=Math.sqrt((x-p.x)**2+(z-p.z)**2);if(d<bd){bd=d;best=p;}}return best;}
-  surfaceY(x,z,pl){let y=this.baseHeight(x,z);const p=pl===undefined?this.pillarNear(x,z):pl;
-    if(p&&Math.sqrt((x-p.x)**2+(z-p.z)**2)<=p.radius)y=Math.max(y,p.top);
-    return clamp(Math.floor(y),MINY+8,MINY+HEIGHT-16);}
-  blockAt(y,surf,st){if(y===MINY)return 'bedrock';if(y>surf)return y<=SEA?'water':null;
-    const uw=surf<SEA-1,shore=!uw&&surf<=SEA+1;
-    if(y===surf)return uw?this.A.seabed:shore?this.A.shore:st[0];
-    if(y>surf-4)return uw?this.A.seabed:shore?this.A.shore:st[1];
-    return y<0?'deepslate':'stone';}
-  isCave(x,y,z,surf){if(y<=MINY+4)return false;const roof=surf<SEA?surf-6:surf;if(y>roof)return false;
-    const a=this.caveA.v3(x/70,y/42,z/70),b=this.caveB.v3(x/70,y/42,z/70),t=y>surf-10?0.045:0.07;
-    if(Math.abs(a)<t&&Math.abs(b)<t)return true;
-    if(y<surf-24){const c=this.cheese.v3(x/95,y/50,z/95),dp=Math.min(1,(surf-24-y)/80);return c>0.68-dp*0.12;}return false;}
-  extraSolid(x,y,z,surf,p){switch(this.style){
-    case 'pillars':{if(!p||p.capR<=p.radius)return false;const d=Math.sqrt((x-p.x)**2+(z-p.z)**2);return d<=p.capR&&y<=p.top&&y>p.top-p.capT;}
-    case 'arches':{const rel=y-surf;if(rel<1||rel>56)return false;const n=1-Math.abs(this.arch3.v3(x/55,y/38,z/55));return n>0.94+0.035*rel/56;}
-    case 'floating_islands':{const m=(this.island.v2(x/140,z/140)+1)/2;if(m<0.62)return false;const s=(m-0.62)/0.38;
-      const top=150+Math.trunc(this.islandTop.v2(x/60,z/60)*10),th=4+s*60*(0.6+0.4*this.detail.v2(x/18,z/18));return y<=top&&y>=top-th;}
-    default:return false;}}
-  bandTop(surf){return this.style==='pillars'?surf+80:this.style==='arches'?surf+56:this.style==='floating_islands'?170:surf;}
-  /** Top of a floating island at a column (for the map), or null. */
-  islandAt(x,z){if(this.style!=='floating_islands')return null;const m=(this.island.v2(x/140,z/140)+1)/2;if(m<0.62)return null;
-    const s=(m-0.62)/0.38,top=150+Math.trunc(this.islandTop.v2(x/60,z/60)*10),th=4+s*60*(0.6+0.4*this.detail.v2(x/18,z/18));return th>=0?top:null;}
-}
-
-// ---- flora (port of PlanetFlora / FloraSpecies)
-const PAL={
- paradise:{shapes:['BULB_TREE','BULB_TREE','MUSHROOM','BRANCHING','WEEPING','STALKS','SPIRE'],
-  stems:['mushroom_stem','stripped_cherry_log','cherry_log','stripped_warped_stem','stripped_birch_log','bamboo_block','calcite','quartz_pillar','mangrove_log','biomesoplenty:magic_log','biomesoplenty:jacaranda_log','biomesoplenty:willow_log'],
-  crowns:['oak_leaves','jungle_leaves','acacia_leaves','mangrove_leaves','cherry_leaves','flowering_azalea_leaves','azalea_leaves','warped_wart_block','purpur_block','biomesoplenty:jacaranda_leaves','biomesoplenty:magic_leaves','biomesoplenty:rainbow_birch_leaves','biomesoplenty:snowblossom_leaves','biomesoplenty:flowering_oak_leaves'],
-  accents:['shroomlight','pearlescent_froglight','ochre_froglight','verdant_froglight','sea_lantern','amethyst_block','glowstone','biomesoplenty:glowshroom_block','biomesoplenty:rose_quartz_block'],
-  cover:['short_grass','fern','tall_grass','large_fern','allium','blue_orchid','cornflower','azure_bluet','oxeye_daisy','torchflower','lily_of_the_valley','lilac','peony','biomesoplenty:glowflower','biomesoplenty:wildflower','biomesoplenty:violet','biomesoplenty:lavender','biomesoplenty:pink_daffodil']},
- toxic:{shapes:['MUSHROOM','MUSHROOM','BRANCHING','STALKS','WEEPING','BULB_TREE'],
-  stems:['mushroom_stem','crimson_stem','warped_stem','stripped_crimson_stem','bone_block','mangrove_log','muddy_mangrove_roots','biomesoplenty:umbran_log','biomesoplenty:dead_log'],
-  crowns:['nether_wart_block','warped_wart_block','red_mushroom_block','brown_mushroom_block','slime_block','moss_block','sculk','mangrove_leaves','jungle_leaves','biomesoplenty:toadstool_block','biomesoplenty:umbran_leaves'],
-  accents:['shroomlight','verdant_froglight','ochre_froglight','slime_block','magma_block','sculk_catalyst','biomesoplenty:glowshroom_block'],
-  cover:['crimson_roots','warped_roots','nether_sprouts','red_mushroom','brown_mushroom','warped_fungus','crimson_fungus','dead_bush','fern','large_fern','biomesoplenty:toadstool','biomesoplenty:glowshroom','biomesoplenty:wilted_lily','biomesoplenty:burning_blossom']},
- frozen:{shapes:['SPIRE','SPIRE','BRANCHING','MUSHROOM','STALKS'],
-  stems:['packed_ice','blue_ice','calcite','quartz_pillar','stripped_birch_log','polished_diorite'],
-  crowns:['packed_ice','snow_block','white_terracotta','light_blue_terracotta','biomesoplenty:snowblossom_leaves'],
-  accents:['amethyst_block','blue_ice','pearlescent_froglight','sea_lantern'],
-  cover:['short_grass','fern','dead_bush','biomesoplenty:icy_iris']}};
-const SIZES={BULB_TREE:r=>[5,9+r.nextInt(10),2+r.nextInt(3)],MUSHROOM:r=>[4,7+r.nextInt(10),3+r.nextInt(3)],BRANCHING:r=>[6,9+r.nextInt(8),1],
-  SPIRE:r=>[6,10+r.nextInt(16),2+r.nextInt(3)],WEEPING:r=>[6,9+r.nextInt(7),3+r.nextInt(3)],STALKS:r=>[3,5+r.nextInt(6),1],POD_CLUSTER:r=>[1,1+r.nextInt(3),1]};
-const TWO_PI=6.2831855;
-class Flora{
-  constructor(seed,arch,forced){this.seed=seed;this.arch=arch;const r=new JRandom(seed^0xF10A5EEDn);
-    this.lush=forced>=0?clamp(forced,0,1):arch==='frozen'?(r.nextFloat()<0.35?0.02:0.05+r.nextFloat()*0.22):arch==='toxic'?0.04+r.nextFloat()*0.92:0.1+r.nextFloat()*0.9;
-    this.patches=new Simplex(new JRandom(seed^0x9A7C4n));this.build();}
-  tier(){const l=this.lush;return l<0.1?'Barren':l<0.35?'Sparse':l<0.65?'Moderate':l<0.85?'Lush':'Overgrown';}
-  build(){const r=new JRandom(this.seed^0x5BEC1E5n),p=PAL[this.arch];
-    const sp=(shape,i)=>{const stem=p.stems[r.nextInt(p.stems.length)],crown=p.crowns[r.nextInt(p.crowns.length)],
-      accent=r.nextFloat()<0.75?p.accents[r.nextInt(p.accents.length)]:null,[minH,maxH,radius]=SIZES[shape](r);
-      return {shape,stem,crown,accent,minH,maxH,radius,weight:1+r.nextInt(4),grove:i*37.13};};
-    const nb=1+r.nextInt(2)+(this.lush>0.5?1+r.nextInt(2):0),ns=1+r.nextInt(2);let big=[],tiny=[];
-    for(let i=0;i<nb;i++)big.push(sp(p.shapes[r.nextInt(p.shapes.length)],i));
-    for(let i=0;i<ns;i++)tiny.push(sp('POD_CLUSTER',10+i));
-    if(this.lush<0.1&&big.length>1)big=big.slice(0,1);
-    const pool=[...p.cover],n=Math.min(pool.length,2+r.nextInt(3)),cov=[];for(let i=0;i<n;i++)cov.push(pool.splice(r.nextInt(pool.length),1)[0]);
-    this.large=big;this.small=tiny;this.cover=cov;}
-  pick(list,x,z,r){let tot=0;const w=list.map(s=>{const g=(this.patches.v2(x/160+s.grove,z/160)+1)/2,v=s.weight*(0.15+g*g*2);tot+=v;return v;});
-    let roll=r.nextDouble()*tot;for(let i=0;i<w.length;i++){roll-=w[i];if(roll<0)return list[i];}return list[list.length-1];}
-  /** Decorates one chunk of a World (see below). */
-  decorate(W,cx,cz){const r=new JRandom(this.seed^L(BigInt(cx)*341873128712n)^L(BigInt(cz)*132897987541n));
-    const patch=(this.patches.v2(cx/18,cz/18)+1)/2,local=clamp(this.lush*(0.3+patch),0,1.2);
-    const cnt=e=>{const n=Math.trunc(e);return n+(r.nextDouble()<e-n?1:0);};
-    const big=cnt(local*local*10),small=cnt(local*6),cover=cnt(local*120),x0=cx*16,z0=cz*16;
-    for(let i=0;i<big&&this.large.length;i++){const x=x0+r.nextInt(16),z=z0+r.nextInt(16),p=W.ground(x,z);if(p)place(W,this.pick(this.large,x,z,r),p,r);}
-    for(let i=0;i<small&&this.small.length;i++){const x=x0+r.nextInt(16),z=z0+r.nextInt(16),p=W.ground(x,z);if(p)place(W,this.pick(this.small,x,z,r),p,r);}
-    for(let i=0;i<cover&&this.cover.length;i++){const x=x0+r.nextInt(16),z=z0+r.nextInt(16),p=W.ground(x,z);if(!p)continue;
-      const s=this.cover[r.nextInt(this.cover.length)];if(!survives(s,W.get(p[0],p[1]-1,p[2])))continue;
-      if(DOUBLE.has(s)){if(W.get(p[0],p[1]+1,p[2])===null){W.set(p[0],p[1],p[2],s);W.set(p[0],p[1]+1,p[2],s+'#top');}}else W.set(p[0],p[1],p[2],s);}}
-}
-const DOUBLE=new Set(['tall_grass','large_fern','lilac','peony']);
-const DIRT=new Set(['grass_block','dirt','mycelium','podzol','mud','moss_block','coarse_dirt','rooted_dirt','muddy_mangrove_roots']);
-function survives(plant,ground){if(!ground)return false;const id=plant.replace('biomesoplenty:','');
-  if(id==='red_mushroom'||id==='brown_mushroom'||id==='toadstool'||id==='glowshroom')return ground==='mycelium'||ground==='podzol';
-  if(id==='dead_bush')return DIRT.has(ground)||ground==='sand'||ground.includes('terracotta');
-  if(id==='icy_iris')return DIRT.has(ground)||ground==='snow_block';
-  return DIRT.has(ground);}
-// placement helpers on a World W: get(x,y,z)->id|null, set, canPlace
-function ws(W,x,y,z,id){if(y<=MINY||y>=MINY+HEIGHT-1)return false;const o=W.get(x,y,z);if(!(o===null||isReplaceable(o)))return false;W.set(x,y,z,id);return true;}
-function canGrow(W,x,y,z){const here=W.get(x,y,z),b=W.get(x,y-1,z);return (here===null||isReplaceable(here))&&b!==null&&b!=='water'&&isSturdy(b);}
-function place(W,s,p,r){const [bx,by,bz]=p;const h=s.minH+r.nextInt(Math.max(1,s.maxH-s.minH+1));
-  const line=(x,y,z,dx,dy,dz,len)=>{let n=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;dx/=n;dy/=n;dz/=n;let last=[x,y,z];
-    for(let i=0;i<len;i++){const q=[x+Math.round(dx*i),y+Math.round(dy*i),z+Math.round(dz*i)];ws(W,...q,s.stem);last=q;}return last;};
-  const blob=(cx,cy,cz,rad,vrad,id,ach)=>{const vr=Math.max(1,Math.ceil(vrad));
-    for(let x=-rad;x<=rad;x++)for(let y=-vr;y<=vr;y++)for(let z=-rad;z<=rad;z++){const d=(x*x+z*z)/(rad*rad+0.5)+(y*y)/(vrad*vrad+0.5);
-      if(d>1+r.nextDouble()*0.15)continue;const edge=d>0.6;ws(W,cx+x,cy+y,cz+z,edge&&s.accent!==null&&r.nextDouble()<ach?s.accent:id);}};
-  const disc=(cx,cy,cz,rad,id)=>{for(let x=-rad;x<=rad;x++)for(let z=-rad;z<=rad;z++)if(x*x+z*z<=rad*rad+rad)ws(W,cx+x,cy,cz+z,id);};
-  const branch=(f,dx,dy,dz,len,depth)=>{const e=line(...f,dx,dy,dz,len);
-    if(depth<=0){if(s.accent!==null&&r.nextInt(3)===0)ws(W,e[0],e[1]+1,e[2],s.accent);else blob(e[0],e[1]+1,e[2],1+r.nextInt(2),1.2,s.crown,0.1);return;}
-    const kids=2+r.nextInt(2);for(let i=0;i<kids;i++){const a=r.nextDouble()*TWO_PI,out=0.5+r.nextDouble()*0.7;
-      branch(e,Math.cos(a)*out,0.6+r.nextDouble()*0.6,Math.sin(a)*out,Math.max(2,Math.trunc(len*0.7)),depth-1);}};
-  switch(s.shape){
-   case 'BULB_TREE':{const lx=(r.nextDouble()-0.5)*0.5,lz=(r.nextDouble()-0.5)*0.5,t=line(bx,by,bz,lx,1,lz,h),rad=Math.max(2,s.radius-r.nextInt(2));
-     blob(t[0],t[1]+rad-1,t[2],rad,rad*0.85,s.crown,0.08);
-     if(r.nextInt(3)===0){const sx=r.nextBoolean()?1:-1,sz=r.nextBoolean()?0.6:-0.6,sd=line(bx,by+Math.trunc(h/2),bz,sx,1,sz,Math.max(2,Math.trunc(h/3)));
-       blob(sd[0],sd[1]+1,sd[2],Math.max(1,rad-1),rad*0.7,s.crown,0.08);}break;}
-   case 'MUSHROOM':{const a=(r.nextDouble()-0.5)*0.3,b=(r.nextDouble()-0.5)*0.3,t=line(bx,by,bz,a,1,b,h),rad=s.radius;
-     for(let dy=0;dy<=2;dy++){const rr=rad-Math.trunc(dy*2/2)-(dy===2?1:0);disc(t[0],t[1]+dy,t[2],rr,s.crown);}
-     if(s.accent!==null){const rd=rad-1;for(let x=-rd;x<=rd;x++)for(let z=-rd;z<=rd;z++){const d=x*x+z*z;if(d<=rd*rd+rd&&d>=(rd-1)*(rd-1)&&r.nextDouble()<0.5)ws(W,t[0]+x,t[1]-1,t[2]+z,s.accent);}}break;}
-   case 'BRANCHING':{line(bx,by,bz,0,1,0,Math.trunc(h/2));branch([bx,by+Math.trunc(h/2),bz],0,1,0,Math.max(3,Math.trunc(h/2)),2);break;}
-   case 'SPIRE':{const lx=(r.nextDouble()-0.5)*0.35,lz=(r.nextDouble()-0.5)*0.35,every=4+r.nextInt(3);
-     for(let y=0;y<h;y++){const t=y/h,rr=Math.round(s.radius*(1-t)*0.6),ring=s.accent!==null&&y>1&&y%every===0;disc(bx+Math.round(lx*y),by+y,bz+Math.round(lz*y),rr,ring?s.accent:s.stem);}
-     ws(W,bx+Math.round(lx*h),by+h,bz+Math.round(lz*h),s.accent!==null?s.accent:s.crown);break;}
-   case 'WEEPING':{const t=line(bx,by,bz,0,1,0,h),rad=s.radius;blob(t[0],t[1],t[2],rad,rad*0.45,s.crown,0);
-     for(let i=0;i<rad*5;i++){const a=r.nextDouble()*TWO_PI,d=rad*(0.6+r.nextDouble()*0.4),px=t[0]+Math.round(Math.cos(a)*d),pz=t[2]+Math.round(Math.sin(a)*d),py=t[1]-1;
-       const len=2+r.nextInt(Math.max(1,h-2));for(let k=0;k<len;k++){const id=(k===len-1&&s.accent!==null)?s.accent:s.crown;if(!ws(W,px,py-k,pz,id))break;}}break;}
-   case 'STALKS':{const c=3+r.nextInt(5);for(let i=0;i<c;i++){const px=bx+r.nextInt(5)-2,pz=bz+r.nextInt(5)-2;if(!canGrow(W,px,by,pz))continue;
-     const sh=Math.max(2,h+r.nextInt(5)-2),t=line(px,by,pz,0,1,0,sh);if(r.nextBoolean()||s.accent===null)blob(t[0],t[1]+1,t[2],1,1,s.crown,0);else ws(W,t[0],t[1]+1,t[2],s.accent);}break;}
-   default:{const c=1+r.nextInt(4);for(let i=0;i<c;i++){const px=bx+r.nextInt(3)-1,pz=bz+r.nextInt(3)-1;if(!canGrow(W,px,by,pz))continue;
-     const ph=1+r.nextInt(Math.max(1,h));for(let y=0;y<ph;y++)ws(W,px,by+y,pz,y===ph-1&&s.accent!==null&&r.nextBoolean()?s.accent:s.crown);}}}
-}
-const PLANTS=new Set([...PAL.paradise.cover,...PAL.toxic.cover,...PAL.frozen.cover]);
-const isPlant=id=>PLANTS.has(id)||id.endsWith('#top');
-const isReplaceable=id=>isPlant(id);
-const isSturdy=id=>!isPlant(id)&&!id.includes('leaves');
-
-/** Voxel world for a square area; generates terrain then flora chunk by chunk. */
-class World{
-  constructor(P,x0,z0,size){this.P=P;this.x0=x0;this.z0=z0;this.n=size;this.m=new Map();this.surf=new Int32Array(size*size);this.lo=1e9;this.hi=-1e9;}
-  key(x,y,z){return x+','+y+','+z;}
-  inside(x,z){return x>=this.x0&&z>=this.z0&&x<this.x0+this.n&&z<this.z0+this.n;}
-  get(x,y,z){if(!this.inside(x,z))return this.outside(x,y,z);const v=this.m.get(this.key(x,y,z));if(v!==undefined)return v;
-    return y<this.floor?'stone':null;}
-  outside(x,y,z){const P=this.P,s=P.surfaceY(x,z);return y<=s?'stone':y<=SEA?'water':null;}
-  set(x,y,z,id){if(!this.inside(x,z))return;this.m.set(this.key(x,y,z),id);if(y>this.hi)this.hi=y;}
-  ground(x,z){let y=this.hi+1;while(y>this.floor&&this.get(x,y-1,z)===null)y--;return canGrow(this,x,y,z)?[x,y,z]:null;}
-  generate(){const P=this.P,n=this.n;let mn=1e9;
-    for(let i=0;i<n;i++)for(let j=0;j<n;j++){const s=P.surfaceY(this.x0+i,this.z0+j);this.surf[i*n+j]=s;mn=Math.min(mn,s);}
-    this.floor=Math.max(MINY+1,Math.min(mn,SEA)-10);
-    for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=this.x0+i,z=this.z0+j,s=this.surf[i*n+j],st=P.surfaceOf(P.biomeAt(x,z)),top=Math.max(s,SEA);
-      for(let y=this.floor;y<=top;y++){let b=P.blockAt(y,s,st);if(y<=s&&y>=s-14&&P.isCave(x,y,z,s))b=null;if(b)this.set(x,y,z,b);else if(y<=s)this.m.set(this.key(x,y,z),null);}
-      const bt=Math.min(P.bandTop(s),MINY+HEIGHT-1);
-      if(bt>s){const pl=P.pillarNear(x,z);let d=0;for(let y=bt;y>s;y--){if(P.extraSolid(x,y,z,s,pl)){this.set(x,y,z,d===0?st[0]:d<4?st[1]:'stone');d++;}else d=0;}}}
-    const c0=Math.floor(this.x0/16),c1=Math.floor((this.x0+n-1)/16),d0=Math.floor(this.z0/16),d1=Math.floor((this.z0+n-1)/16);
-    for(let cx=c0;cx<=c1;cx++)for(let cz=d0;cz<=d1;cz++)P.flora.decorate(this,cx,cz);}
-}
-</script><script>{
-const $=id=>document.getElementById(id);
-let room=null,user=null,db=null,uid=null,me=null,followPeer=null,lastCam='',lastCamT=0,peerList=[],names={};
-const COL={stone:0x7d7d7d,deepslate:0x4d4d52,bedrock:0x3a3a3a,dirt:0x8a623f,grass_block:0x8a623f,sand:0xdcd3a1,mud:0x3d393d,mycelium:0x6e6166,
- snow_block:0xeef6f8,packed_ice:0x8fb5f5,blue_ice:0x76a9fb,gravel:0x847f7d,water:0x3f76e4,mushroom_stem:0xcdc6ba,stripped_cherry_log:0xdc9ca4,cherry_log:0x3c2531,
- stripped_warped_stem:0x3a9891,stripped_birch_log:0xc6b27c,bamboo_block:0x80913a,calcite:0xdfe0dc,quartz_pillar:0xebe5de,mangrove_log:0x553f2a,
- 'biomesoplenty:magic_log':0x3e4d9c,'biomesoplenty:jacaranda_log':0x8b7168,'biomesoplenty:willow_log':0x5b6445,cherry_leaves:0xe7a6d2,flowering_azalea_leaves:0x7f8b4e,
- azalea_leaves:0x5e7b2e,warped_wart_block:0x17a5a1,purpur_block:0xa97ea9,'biomesoplenty:jacaranda_leaves':0x9d74d6,'biomesoplenty:magic_leaves':0x3aa0e2,
- 'biomesoplenty:rainbow_birch_leaves':0xd98dca,'biomesoplenty:snowblossom_leaves':0xf4e0ef,shroomlight:0xf29f50,pearlescent_froglight:0xf1e3e8,ochre_froglight:0xf8e6a2,
- verdant_froglight:0xd5ecca,sea_lantern:0xb0cdc3,amethyst_block:0x8763c2,glowstone:0xd5a45e,'biomesoplenty:glowshroom_block':0x2fa2e2,'biomesoplenty:rose_quartz_block':0xebb6c5,
- crimson_stem:0x5d1b1b,warped_stem:0x30605f,stripped_crimson_stem:0x8c3055,bone_block:0xe2decb,muddy_mangrove_roots:0x47413b,'biomesoplenty:umbran_log':0x3e3348,
- 'biomesoplenty:dead_log':0x6c5f53,nether_wart_block:0x742b2b,red_mushroom_block:0xc9302e,brown_mushroom_block:0x967052,slime_block:0x74c363,moss_block:0x5a6f2e,
- sculk:0x0d2b34,'biomesoplenty:toadstool_block':0xd75b3b,'biomesoplenty:umbran_leaves':0x6f5b8b,magma_block:0x8f401f,sculk_catalyst:0x1a4a48,
- white_terracotta:0xd2b3a2,light_blue_terracotta:0x726e8b,polished_diorite:0xc1c1c2,allium:0xb979e1,blue_orchid:0x2ba7e1,cornflower:0x476ce1,azure_bluet:0xd7e1e9,
- oxeye_daisy:0xe9e9d1,torchflower:0xf1a121,lily_of_the_valley:0xf1f1f1,lilac:0xb590be,peony:0xe7b1d9,'biomesoplenty:glowflower':0x70d9f1,'biomesoplenty:wildflower':0xd991e9,
- 'biomesoplenty:violet':0x8b53d9,'biomesoplenty:lavender':0xb89be1,'biomesoplenty:pink_daffodil':0xf1a9d9,crimson_roots:0x8b1d2d,warped_roots:0x17a191,nether_sprouts:0x16a18b,
- red_mushroom:0xd13131,brown_mushroom:0x9b7151,warped_fungus:0x2ba18b,crimson_fungus:0xa12121,dead_bush:0x8b6b35,'biomesoplenty:toadstool':0xd9513b,
- 'biomesoplenty:glowshroom':0x3ba1e9,'biomesoplenty:wilted_lily':0x7b7b6b,'biomesoplenty:burning_blossom':0xf16121,'biomesoplenty:icy_iris':0x91c9f1};
-const TOP={grass_block:'grass',mycelium:0x766a70,snow_block:0xf4fbfc};
-const FOLIAGE=new Set(['oak_leaves','jungle_leaves','acacia_leaves','mangrove_leaves','biomesoplenty:flowering_oak_leaves']);
-const GRASSY=new Set(['short_grass','fern','tall_grass','large_fern']);
-const GLOW=new Set(['shroomlight','pearlescent_froglight','ochre_froglight','verdant_froglight','sea_lantern','glowstone','biomesoplenty:glowshroom_block','magma_block','sculk_catalyst','biomesoplenty:glowflower','biomesoplenty:glowshroom','biomesoplenty:burning_blossom']);
-const SHAPE={BULB_TREE:'Strom s kulatou korunou',MUSHROOM:'Obří houba',BRANCHING:'Korálové větvení',SPIRE:'Krystalová jehla',WEEPING:'Převislý strom',STALKS:'Trsy stonků',POD_CLUSTER:'Lusky (keře)'};
-const TERR={auto:'Podle seedu',rolling:'Kopcovitý',mountainous:'Hornatý',canyons:'Kaňony',craters:'Krátery',pillars:'Kamenné sloupy',arches:'Oblouky a převisy',floating_islands:'Létající ostrovy',wetlands:'Mokřady'};
-const PRESETS=[['paradise','Paradise',1001,'pillars',0.95],['paradise_b','Paradise B',1717,'floating_islands',0.3],['toxic','Toxic',2002,'wetlands',0.85],
- ['toxic_b','Toxic B',2828,'arches',0.12],['frozen','Frozen',3003,'canyons',0.04],['frozen_b','Frozen B',3939,'craters',0.22]];
-const nice=id=>{const b=id.replace('#top','');return b.startsWith('biomesoplenty:')?b.slice(14).replace(/_/g,' ')+' (BOP)':b.replace(/_/g,' ');};
-const hex=c=>'#'+c.toString(16).padStart(6,'0');
-
-// ---- state & controls
-const S={preset:'paradise',arch:'paradise',terrain:'pillars',seed:'1001',lush:0.95,lushAuto:false,size:96,night:false,cx:0,cz:0,tab:'3d',zoom:4};
-try{Object.assign(S,JSON.parse(localStorage.getItem('nomadScanner')||'{}'));}catch(e){}
-$('preset').innerHTML=PRESETS.map(p=>`<option value="${p[0]}">${p[1]} – ${TERR[p[3]]}</option>`).join('')+'<option value="">Vlastní</option>';
-$('terrain').innerHTML=STYLES.map(s=>`<option value="${s}">${TERR[s]}</option>`).join('');
-function syncUI(){$('preset').value=S.preset;$('arch').value=S.arch;$('terrain').value=S.terrain;$('seed').value=S.seed;$('lush').value=Math.round(S.lush*100);
- $('lushAuto').checked=S.lushAuto;$('lush').disabled=S.lushAuto;$('size').value=S.size;$('day').classList.toggle('on',!S.night);$('night').classList.toggle('on',S.night);}
-function seedBig(s){s=String(s).trim();if(/^-?\d+$/.test(s))return BigInt.asIntN(64,BigInt(s));let h=0n;for(const ch of s)h=BigInt.asIntN(64,h*31n+BigInt(ch.charCodeAt(0)));return h;}
-const save=()=>{try{localStorage.setItem('nomadScanner',JSON.stringify(S));}catch(e){}};
-const custom=()=>{S.preset='';};
-$('preset').onchange=e=>{const p=PRESETS.find(p=>p[0]===e.target.value);S.preset=e.target.value;if(p){[S.arch,,S.seed,S.terrain,S.lush]=[p[0].split('_')[0],0,String(p[2]),p[3],p[4]];S.lushAuto=false;S.cx=0;S.cz=0;}refresh(true);};
-$('arch').onchange=e=>{S.arch=e.target.value;custom();refresh(true);};
-$('terrain').onchange=e=>{S.terrain=e.target.value;custom();refresh(true);};
-$('seed').onchange=e=>{S.seed=e.target.value;custom();refresh(true);};
-$('dice').onclick=()=>{S.seed=String(Math.floor(Math.random()*2e9)-1e9);S.terrain='auto';S.lushAuto=true;S.arch=['paradise','toxic','frozen'][Math.floor(Math.random()*3)];S.cx=0;S.cz=0;custom();refresh(true);};
-$('lush').oninput=e=>{$('lushVal').textContent=e.target.value+' %';};
-$('lush').onchange=e=>{S.lush=e.target.value/100;custom();refresh(false);};
-$('lushAuto').onchange=e=>{S.lushAuto=e.target.checked;custom();refresh(false);};
-$('size').onchange=e=>{S.size=+e.target.value;refresh(false);};
-S.v=0;
-$('day').onclick=()=>{S.night=false;syncUI();rebuildMesh();save();};
-$('night').onclick=()=>{S.night=true;syncUI();rebuildMesh();save();};
-$('t3d').onclick=()=>setTab('3d');$('tmap').onclick=()=>setTab('map');
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('tp').textContent);$('copy').textContent='Zkopírováno';setTimeout(()=>$('copy').textContent='Kopírovat',1500);}catch(e){}};
-
-let P=null,W=null,mapDirty=true;
-function over(t,p){$('over').classList.toggle('show',t!==null);if(t)$('overT').textContent=t;$('overBar').style.width=(p||0)+'%';}
-let booting=true;
-function refresh(newPlanet,remote){if(!remote&&!booting)S.v=Date.now();syncUI();save();over('Skenuji planetu…',20);
- setTimeout(()=>{const lush=S.lushAuto?-1:S.lush;P=new Planet(seedBig(S.seed),S.arch,S.terrain,lush);
-  if(S.lushAuto){$('lush').value=Math.round(P.flora.lush*100);}$('lushVal').textContent=Math.round(P.flora.lush*100)+' %';
-  document.documentElement.style.setProperty('--acc',hex(P.pal.sky));
-  renderCard();mapDirty=true;build3d();if(S.tab==='map')drawMap();booting=false;pushPl();},30);}
-
-// ---- survey card
-function renderCard(){const A={paradise:'Paradise',toxic:'Toxic',frozen:'Frozen'}[S.arch],f=P.flora;
- $('cTitle').textContent=(PRESETS.find(p=>p[0]===S.preset)?.[1]||'Nová planeta')+' · '+A;
- $('cSub').textContent='Seed '+seedBig(S.seed);
- const rows=[['Terén',TERR[P.style]],['Porost',f.tier()+' ('+Math.round(f.lush*100)+' %)'],['Biomy',P.biomes.map(b=>b.replace(/_/g,' ')).join(', ')],
-  ['Zvířata',Math.round((0.08+f.lush*0.92)*100)+' % spawnů, asi polovina druhů']];
- $('facts').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
- const sw=[['Tráva',P.pal.grassAt(0,0)],['Listí',P.pal.foliageAt(0,0)],['Voda',P.pal.water],['Nebe',P.pal.sky],['Mlha',P.pal.fog]];
- $('sw').innerHTML=sw.map(s=>`<span><i style="background:${hex(s[1])}"></i>${s[0]}</span>`).join('');
- $('species').innerHTML=[...f.large,...f.small].map(s=>`<li><span class="chip"><i style="background:${hex(color(s.accent||s.crown,0,0))}"></i><i style="background:${hex(color(s.crown,0,0))}"></i><i style="background:${hex(color(s.stem,0,0))}"></i></span><span><b>${SHAPE[s.shape]}</b>${nice(s.stem)} · ${nice(s.crown)}${s.accent?' · '+nice(s.accent):''}<br>výška ${s.minH}–${s.maxH}</span></li>`).join('')||'<li>Žádné</li>';
- $('cover').innerHTML=f.cover.map(c=>`<span>${nice(c)}</span>`).join('');
- const pr=PRESETS.find(p=>p[0]===S.preset);$('tpBox').style.display=pr?'':'none';
- if(pr){const y=P.surfaceY(S.cx,S.cz);$('tp').textContent=`/nomad planet ${pr[0]}  →  /tp @s ${S.cx} ${Math.max(y,63)+2} ${S.cz}`;}}
-
-function color(id,x,z){if(id==='grass_block')return P.pal.grassAt(x,z);if(FOLIAGE.has(id))return P.pal.foliageAt(x,z);
- if(GRASSY.has(id.replace('#top','')))return P.pal.grassAt(x,z);if(id==='water')return P.pal.water;return COL[id.replace('#top','')]??0xff00ff;}
-
-// ---- 3D view
-const canvas=$('gl'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
-const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,1,0.5,2000);
-const controls=new THREE.OrbitControls(camera,canvas);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*0.49;
-let meshes=[],stars=null;
-function resize(){const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix();}
-new ResizeObserver(resize).observe(canvas.parentElement);
-function build3d(){over('Generuji povrch…',60);setTimeout(()=>{try{const n=S.size;W=new World(P,S.cx-(n>>1),S.cz-(n>>1),n);W.generate();
-  rebuildMesh(true);}catch(e){console.error(e);over('Generování selhalo: '+(e&&e.message||e),100);return;}over(null);const n=S.size;$('legend').textContent=`Výřez ${n}×${n} bloků kolem X ${S.cx}, Z ${S.cz}`;},20);}
-const FACES=[[[0,1,0],1.0,[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]],[[0,-1,0],0.5,[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],[[1,0,0],0.8,[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]],
- [[-1,0,0],0.8,[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]],[[0,0,1],0.66,[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]],[[0,0,-1],0.66,[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]]];
-function rebuildMesh(recenter){if(!W)return;for(const m of meshes){scene.remove(m);m.geometry.dispose();}meshes=[];
- const night=S.night,ox=W.x0+W.n/2,oz=W.z0+W.n/2,pos=[],col=[],wp=[],wc=[],pp=[],pc=[];
- const solid=(x,y,z)=>{if(!W.inside(x,z))return false;const v=W.get(x,y,z);return v!==null&&v!=='water'&&!isPlant(v);};
- const nightTint=(c,id)=>{let r=(c>>16&255)/255,g=(c>>8&255)/255,b=(c&255)/255;if(!night||GLOW.has(id))return[r,g,b];return[r*0.24+0.012,g*0.26+0.018,b*0.34+0.04];};
- let sumY=0,cnt=0;
- for(const [k,id] of W.m){if(!id)continue;const [x,y,z]=k.split(',').map(Number),lx=x-ox,lz=z-oz;
-  if(isPlant(id)){const c=nightTint(color(id,x,z),id.replace('#top',''));const top=id.endsWith('#top'),h=top||!DOUBLE.has(id)?0.85:1;
-   for(const q of [[[0.15,0,0.15],[0.85,0,0.85],[0.85,h,0.85],[0.15,h,0.15]],[[0.85,0,0.15],[0.15,0,0.85],[0.15,h,0.85],[0.85,h,0.15]]])
-    for(const i of [0,1,2,0,2,3]){pp.push(lx+q[i][0],y+q[i][1],lz+q[i][2]);pc.push(...c);}continue;}
-  if(id==='water'){const a=W.get(x,y+1,z);if(a===null||isPlant(a)){const c=nightTint(P.pal.water,'water');
-    for(const v of [[0,0.9,0],[0,0.9,1],[1,0.9,1],[0,0.9,0],[1,0.9,1],[1,0.9,0]]){wp.push(lx+v[0],y+v[1],lz+v[2]);wc.push(...c);}}continue;}
-  const jitter=0.94+((x*73856093^y*19349663^z*83492791)>>>0)%1000/8000;
-  for(const [d,sh,cs] of FACES){if(d[1]===-1&&y<=W.floor)continue;if(solid(x+d[0],y+d[1],z+d[2]))continue;
-   let c;if(d[1]===1){const t=TOP[id];c=t==='grass'?P.pal.grassAt(x,z):t??color(id,x,z);sumY+=y;cnt++;}else c=color(id,x,z);
-   const base=nightTint(c,id),k2=(d[1]===1||GLOW.has(id)?1:sh)*jitter;
-   const f=[base[0]*k2,base[1]*k2,base[2]*k2];
-   for(const i of [0,1,2,0,2,3]){pos.push(lx+cs[i][0],y+cs[i][1],lz+cs[i][2]);col.push(...f);}}}
- const mk=(p,c,mat)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));const m=new THREE.Mesh(g,mat);scene.add(m);meshes.push(m);};
- mk(pos,col,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
- mk(wp,wc,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0.72,side:THREE.DoubleSide,depthWrite:false}));
- mk(pp,pc,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
- const sky=night?mixc(0x04050b,P.pal.sky,0.12):P.pal.sky,fog=night?mixc(0x04050b,P.pal.fog,0.1):P.pal.fog;
- scene.background=new THREE.Color(sky);scene.fog=new THREE.Fog(fog,W.n*0.9,W.n*2.6);
- if(stars){scene.remove(stars);stars=null;}
- if(night){const sp=[];for(let i=0;i<900;i++){const u=Math.random()*2*Math.PI,v=Math.random()*0.45*Math.PI,R=700;sp.push(R*Math.cos(v)*Math.cos(u),R*Math.sin(v)+40,R*Math.cos(v)*Math.sin(u));}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,fog:false}));scene.add(stars);}
- if(recenter){const cy=cnt?sumY/cnt:70;controls.target.set(0,cy,0);camera.position.set(W.n*0.75,cy+W.n*0.55,W.n*0.75);controls.update();}}
-let lastMapDraw=0;
-(function loop(){requestAnimationFrame(loop);if(S.tab==='map'&&mapImg&&performance.now()-lastMapDraw>200){lastMapDraw=performance.now();drawRect();}if(S.tab==='3d'){followCam();controls.update();renderer.render(scene,camera);sendCam();}})();
-
-// ---- map
-function setTab(t){S.tab=t;$('t3d').classList.toggle('on',t==='3d');$('tmap').classList.toggle('on',t==='map');
- $('gl').style.display=t==='3d'?'block':'none';$('mapWrap').style.display=t==='map'?'grid':'none';
- $('hint').innerHTML=t==='3d'?'Táhni pro otáčení, kolečkem přibliž':'Klikni na místo, které chceš vidět ve 3D · <button id="zoom" style="min-height:34px">Měřítko '+S.zoom+' bloky/px</button>';
- if(t==='map'&&P){$('zoom').onclick=()=>{S.zoom=S.zoom===4?1:S.zoom*2;mapDirty=true;setTab('map');};if(mapDirty)drawMap();else drawRect();}save();}
-let mapImg=null,mapToken=0;
-function drawMap(){const cv=$('map'),ctx=cv.getContext('2d'),N=512,z=S.zoom,x0=S.cx-N*z/2,z0=S.cz-N*z/2,img=ctx.createImageData(N,N),tok=++mapToken;
- const H=new Float32Array(N*N);let row=0;over('Mapuji planetu…',0);
- const step=()=>{if(tok!==mapToken)return;const end=Math.min(N,row+24);
-  for(;row<end;row++)for(let i=0;i<N;i++){const x=x0+i*z,zz=z0+row*z,s=P.surfaceY(x,zz),isl=P.islandAt(x,zz);let c,h=s;
-   if(isl!==null){c=P.pal.grassAt(x,zz);c=mixc(c,0xffffff,0.15);h=isl;}
-   else if(s<SEA){c=mixc(P.pal.water,0x000000,clamp((SEA-s)/40,0,0.7));h=SEA;}
-   else{const st=P.surfaceOf(P.biomeAt(x,zz)),top=s<=SEA+1?P.A.shore:st[0];const t=TOP[top];c=t==='grass'?P.pal.grassAt(x,zz):t??COL[top];}
-   H[row*N+i]=h;const l=row>0&&i>0?clamp(1+(h-H[(row-1)*N+i-1])*0.12/z*2,0.55,1.35):1;
-   const o=(row*N+i)*4;img.data[o]=clamp((c>>16&255)*l,0,255);img.data[o+1]=clamp((c>>8&255)*l,0,255);img.data[o+2]=clamp((c&255)*l,0,255);img.data[o+3]=255;}
-  over('Mapuji planetu…',row/N*100);
-  if(row<N)requestAnimationFrame(step);else{ctx.putImageData(img,0,0);mapImg=img;mapDirty=false;over(null);drawRect();}};
- requestAnimationFrame(step);
- cv.onclick=e=>{const r=cv.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*N,py=(e.clientY-r.top)/r.height*N;
-  S.cx=Math.round(x0+px*z);S.cz=Math.round(z0+py*z);S.v=Date.now();pushPl();renderCard();drawRect();build3d();save();};}
-function drawRect(){if(!mapImg)return;const cv=$('map'),ctx=cv.getContext('2d'),N=512,z=S.zoom;ctx.putImageData(mapImg,0,0);
- const eyes=[];
- for(const p of livePeers()){const q=p.presence.pl;if(!q||!samePlanet(q))continue;const pw=q.size/z;ctx.strokeStyle=p.color;ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.strokeRect(N/2-pw/2+(q.cx-mc.x)/z,N/2-pw/2+(q.cz-mc.z)/z,pw,pw);ctx.setLineDash([]);
-  const m=p.presence.map;if(Array.isArray(m)&&m.every(Number.isFinite)){ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(N/2+(m[0]-mc.x)/z,N/2+(m[1]-mc.z)/z,4,0,7);ctx.fill();}
-  const c=p.presence.cam;if(Array.isArray(c)&&c.length===6&&c.every(Number.isFinite))eyes.push([q.cx+c[0],q.cz+c[2],q.cx+c[3],q.cz+c[5],p.color,names[p.by]||'Kamarád']);}
- eyes.push([S.cx+camera.position.x,S.cz+camera.position.z,S.cx+controls.target.x,S.cz+controls.target.z,me?.color||'#ffffff',(me?.name||'Ty')+' (ty)']);
- for(const [ex,ez,tx,tz,col,label] of eyes){const x=N/2+(ex-mc.x)/z,y=N/2+(ez-mc.z)/z,a=Math.atan2(tz-ez,tx-ex);
-  ctx.fillStyle=col;ctx.globalAlpha=0.28;ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,34,a-0.45,a+0.45);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
-  ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#000';ctx.stroke();
-  ctx.font='600 13px "IBM Plex Sans",sans-serif';const tw=ctx.measureText(label).width;ctx.fillStyle='#000b';ctx.fillRect(x+10,y-22,tw+10,18);ctx.fillStyle='#fff';ctx.fillText(label,x+15,y-9);}
- const w=S.size/z;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(N/2-w/2+(S.cx-(mapCenter().x))/z,N/2-w/2+(S.cz-mapCenter().z)/z,w,w);}
-let mc={x:0,z:0};const mapCenter=()=>mc;
-const _draw=drawMap;drawMap=function(){mc={x:S.cx,z:S.cz};_draw();};
-// ---- live collaboration (room presence + shared db) ----
-
-const SEEDRX=/^-?\d{1,19}$/;
-function cleanPl(q){if(!q||typeof q!=='object')return null;
- if(!['paradise','toxic','frozen'].includes(q.arch)||!STYLES.includes(q.terrain))return null;
- const seed=String(q.seed??'').slice(0,40);if(!seed)return null;const num=(v,a,b,d)=>Number.isFinite(+v)?clamp(Math.round(+v),a,b):d;
- return {arch:q.arch,terrain:q.terrain,seed,lush:clamp(Number(q.lush)||0,0,1),lushAuto:!!q.lushAuto,cx:num(q.cx,-29999984,29999984,0),cz:num(q.cz,-29999984,29999984,0),
-  size:[64,96,128].includes(+q.size)?+q.size:96,preset:PRESETS.some(p=>p[0]===q.preset)?q.preset:'',v:Number(q.v)||0};}
-const myPl=()=>({arch:S.arch,seed:S.seed,terrain:S.terrain,lush:S.lush,lushAuto:S.lushAuto,cx:S.cx,cz:S.cz,size:S.size,preset:S.preset,v:S.v||0});
-const samePlanet=q=>q.arch===S.arch&&String(q.seed)===String(S.seed)&&q.terrain===S.terrain;
-const sameArea=q=>samePlanet(q)&&q.cx===S.cx&&q.cz===S.cz&&q.size===S.size;
-function pushPl(){if(room)room.presence({pl:myPl()}).catch(()=>{});}
-function livePeers(){return peerList;}
-function applyPl(q){const c=cleanPl(q);if(!c)return;const same=sameArea(c)&&c.lush===S.lush&&c.lushAuto===S.lushAuto;
- Object.assign(S,{arch:c.arch,seed:c.seed,terrain:c.terrain,lush:c.lush,lushAuto:c.lushAuto,cx:c.cx,cz:c.cz,size:c.size,preset:c.preset,v:c.v});
- if(!same)refresh(true,true);else{syncUI();save();}}
-function sendCam(){if(!room||followPeer)return;const t=performance.now();if(t-lastCamT<120)return;lastCamT=t;
- const c=[camera.position.x,camera.position.y,camera.position.z,controls.target.x,controls.target.y,controls.target.z].map(v=>Math.round(v*10)/10),k=c.join();
- if(k!==lastCam){lastCam=k;room.presence({cam:c}).catch(()=>{});}}
-function followCam(){if(!followPeer)return;const p=peerList.find(p=>p.peer===followPeer);if(!p){setFollow(null);return;}
- const c=p.presence.cam;if(!Array.isArray(c)||c.length!==6||!c.every(Number.isFinite))return;
- camera.position.lerp(new THREE.Vector3(c[0],c[1],c[2]),0.25);controls.target.lerp(new THREE.Vector3(c[3],c[4],c[5]),0.25);}
-function setFollow(peer){followPeer=peer;controls.enabled=!peer;if(room)room.presence({follow:peer?{of:peer}:null}).catch(()=>{});
- if(peer){const p=peerList.find(p=>p.peer===peer);if(p?.presence.pl)applyPl(p.presence.pl);setTab('3d');}renderPeople();}
-// markers of the others' cameras in 3D
-const marks=new Map();
-function labelSprite(text,color){const cv=document.createElement('canvas'),x=cv.getContext('2d');cv.width=256;cv.height=64;
- x.font='600 30px "Chakra Petch",sans-serif';const w=Math.min(250,x.measureText(text).width+24);x.fillStyle='#000a';x.fillRect((256-w)/2,8,w,46);
- x.fillStyle=color;x.fillRect((256-w)/2,8,6,46);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(text,128,32);
- const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,fog:false}));s.scale.set(16,4,1);s.position.y=5;return s;}
-function updateMarks(){const seen=new Set();
- for(const p of peerList){const c=p.presence.cam,q=cleanPl(p.presence.pl);if(!Array.isArray(c)||c.length!==6||!c.every(Number.isFinite)||!q||!sameArea(q)||p.peer===followPeer)continue;
-  seen.add(p.peer);let m=marks.get(p.peer);const label=names[p.by]||'Kamarád';
-  if(!m||m.userData.label!==label||m.userData.color!==p.color){if(m)scene.remove(m);m=new THREE.Group();
-   const body=new THREE.Mesh(new THREE.ConeGeometry(1.6,4,12),new THREE.MeshBasicMaterial({color:p.color,fog:false}));body.rotation.x=Math.PI/2;
-   const eye=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,8),new THREE.MeshBasicMaterial({color:0xffffff,fog:false}));eye.position.z=-2;
-   m.add(body,eye,labelSprite(label,p.color));m.userData={label,color:p.color};scene.add(m);marks.set(p.peer,m);}
-  m.position.set(c[0],c[1],c[2]);m.lookAt(c[3],c[4],c[5]);}
- for(const [k,m] of marks)if(!seen.has(k)){scene.remove(m);marks.delete(k);}}
-// people list
-const ARCHN={paradise:'Paradise',toxic:'Toxic',frozen:'Frozen'};
-async function renderPeople(){const ul=$('people');ul.textContent='';
- const all=room?room.peers().filter(p=>p.kind==='viewer'):[];
- const ids=[...new Set(all.map(p=>p.by).filter(Boolean))];if(user&&ids.length){const ps=await user.profiles(ids);for(const id of ids)names[id]=ps[id]?.name||'';}
- const ps=user&&ids.length?await user.profiles(ids):{};
- $('liveCount').textContent=room?(all.length>1?all.length+' online':'jen ty'):'nedostupné';
- for(const p of all){const li=document.createElement('li'),img=document.createElement('img'),txt=document.createElement('span'),nm=document.createElement('span'),st=document.createElement('span');
-  const col=p.sameTab?(me?.color||'#7fd3ff'):(p.color);li.style.setProperty('--pc',col);
-  img.src=(p.by&&ps[p.by]?.avatarUrl)||(p.sameTab&&me?.avatarUrl)||'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><rect width="30" height="30" fill="#334"/></svg>');img.alt='';
-  nm.className='nm';nm.textContent=(p.sameTab?(me?.name||'Ty')+' (ty)':(names[p.by]||'Kamarád'))+(p.isMe&&!p.sameTab?' – jiná karta':'');
-  const q=cleanPl(p.presence.pl);st.className='st';
-  st.textContent=q?`${ARCHN[q.arch]} · seed ${q.seed} · X ${q.cx}, Z ${q.cz}`+(q&&!p.sameTab&&sameArea(q)?' · stejné místo':''):'načítá…';
-  txt.append(nm,st);li.append(img,txt);
-  if(!p.sameTab){const b=document.createElement('button');const on=followPeer===p.peer;b.textContent=on?'Přestat':'Sledovat';if(on)b.classList.add('on');
-   b.onclick=()=>setFollow(on?null:p.peer);li.append(b);}else li.append(document.createElement('span'));
-  ul.append(li);}}
-const hexCache={};function toHex(c){if(typeof c!=='string'||c.length>60)return '#ffb454';if(hexCache[c])return hexCache[c];const cv=document.createElement('canvas');cv.width=cv.height=1;const x=cv.getContext('2d');x.fillStyle='#ffb454';x.fillStyle=c;x.fillRect(0,0,1,1);const d=x.getImageData(0,0,1,1).data;return hexCache[c]='#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');}
-let pplTimer=0;function schedulePeople(){if(pplTimer)return;pplTimer=setTimeout(()=>{pplTimer=0;renderPeople();},300);}
-function onPeers(ch){peerList=ch.peers.filter(p=>!p.sameTab&&p.kind==='viewer').map(p=>({...p,color:toHex(p.presence.who?.c)}));
- // adopt the newest planet when syncing (or always from the person we follow)
- let best=null;for(const p of peerList){const q=cleanPl(p.presence.pl);if(!q)continue;
-  if(followPeer===p.peer){best=q;break;}if($('syncOn').checked&&q.v>(S.v||0)&&(!best||q.v>best.v))best=q;}
- if(best&&(best.v!==S.v||followPeer)&&!(sameArea(best)&&best.lush===S.lush))applyPl(best);
- updateMarks();schedulePeople();if(S.tab==='map')drawRect();}
-// saved planets (shared db)
-function plTitle(q){return `${ARCHN[q.arch]} · ${TERR[q.terrain]||q.terrain} · seed ${q.seed}`;}
-async function renderSaved(docs){const ul=$('saved');ul.textContent='';
- if(!docs.length){const li=document.createElement('li');li.className='note';li.textContent='Zatím nic. Najdi hezkou planetu a dej „Uložit planetu“.';ul.append(li);return;}
- const ids=[...new Set(docs.map(d=>d.data().by).filter(x=>typeof x==='string'))],ps=user&&ids.length?await user.profiles(ids):{};
- for(const d of docs){const v=d.data(),q=cleanPl(v);if(!q)continue;const li=document.createElement('li'),top=document.createElement('div'),b=document.createElement('b');top.className='top';
-  b.textContent=plTitle(q)+` · X ${q.cx}, Z ${q.cz}`;const im=document.createElement('img');im.alt='';im.src=ps[v.by]?.avatarUrl||'';im.title=ps[v.by]?.name||'';if(ps[v.by])top.append(im);top.append(b);
-  const note=document.createElement('input');note.type='text';note.value=String(v.note||'').slice(0,300);note.placeholder='Poznámka – co je tu zajímavé nebo rozbité';note.setAttribute('aria-label','Poznámka');
-  note.onchange=()=>db.doc('planets/'+d.id).update({note:note.value.slice(0,300)}).catch(()=>{note.disabled=true;});
-  const acts=document.createElement('div');acts.className='acts';const open=document.createElement('button');open.textContent='Otevřít';
-  open.onclick=()=>{q.v=Date.now();applyPl(q);S.v=q.v;pushPl();};const del=document.createElement('button');del.textContent='Smazat';
-  del.onclick=()=>{if(del.dataset.sure){db.doc('planets/'+d.id).delete().catch(()=>{});}else{del.dataset.sure=1;del.textContent='Opravdu smazat?';}};
-  acts.append(open,del);li.append(top,note,acts);ul.append(li);}}
-$('savePl').onclick=async()=>{if(!db)return;$('savePl').disabled=true;const q=myPl();delete q.v;
- try{await db.collection('planets').add({...q,note:'',by:uid,at:Date.now()});$('savePl').textContent='Uloženo';}catch(e){$('savePl').textContent=e?.code==='quota_exceeded'?'Plno – smaž staré':'Nejde uložit';}
- setTimeout(()=>{$('savePl').textContent='Uložit planetu';$('savePl').disabled=false;},1600);};
-$('syncOn').onchange=()=>onPeers({peers:room?room.peers():[]});
-// map cursor
-$('map').addEventListener('pointermove',e=>{if(!room||!mapImg)return;const r=e.currentTarget.getBoundingClientRect(),z=S.zoom;
- room.presence({map:[Math.round(mc.x+((e.clientX-r.left)/r.width*512-256)*z),Math.round(mc.z+((e.clientY-r.top)/r.height*512-256)*z)]}).catch(()=>{});});
-$('map').addEventListener('pointerleave',()=>{if(room)room.presence({map:null}).catch(()=>{});});
-(async()=>{
- const [r,u,d,dk]=await Promise.all(['room','user','db','desktop'].map(n=>(window.claude&&window.claude.use?window.claude.use(n):Promise.resolve(null)).catch(()=>null)));
- room=r;user=u;db=d;
- if(user){me=await user.me();uid=me.id;}
- if(room){const t=Date.now();if(me)room.presence({who:{c:me.color,t}}).catch(()=>{});pushPl();
-  room.onPeers(onPeers,()=>{room=null;$('liveDot').classList.remove('on');$('liveCount').textContent='nedostupné';});
-  room.onConnection(c=>{$('liveDot').classList.toggle('on',c);});
-  try{const can=await room.canSendToClaudeSession();if(['available','available_if_opened'].includes(can)){$('toClaude').hidden=false;
-   $('toClaude').onclick=()=>{room.sendToClaudeSession({label:'Planeta: '+plTitle(myPl()),planet:myPl(),terrainShown:P?.style||'',flora:P?Math.round(P.flora.lush*100):0}).then(()=>{$('toClaude').textContent='Je v chatu';setTimeout(()=>$('toClaude').textContent='Poslat Claudovi',1600);}).catch(()=>{});};}}catch(e){}
- }else{$('liveCount').textContent='nedostupné';$('liveNote').textContent='Sdílení je vypnuté. Zapneš ho tlačítkem „Účet a kód týmu“.';}
- if(db){$('savePl').disabled=false;let tm=setTimeout(()=>{$('saved').firstChild&&($('saved').firstChild.textContent='Uložené planety se zatím nenačetly.');},10000);
-  db.collection('planets').orderBy('at','desc').limit(100).onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(tm);renderSaved(s.docs);},()=>{clearTimeout(tm);});}
- else $('savePl').title='Ukládání není v tomto zobrazení dostupné';
- if(dk?.install){try{const st=await dk.install.state();if(st==='available'||st==='installed'){const b=$('install');b.hidden=false;
-   b.textContent=st==='installed'?'Otevřít jako aplikaci':'Nainstalovat jako aplikaci';b.onclick=()=>st==='installed'?dk.install.open?.():dk.install.request();}}catch(e){}}
- renderPeople();
-})();
-syncUI();setTab(S.tab);refresh(true);
-}
-
-</script></body></html>
+<script src="gen.js"></script>
+<script src="explore.js"></script>
+</body>
+</html>

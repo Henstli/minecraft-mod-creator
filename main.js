@@ -1,5 +1,7 @@
 // MOD - Minecraft MOD Creator – desktop shell. The page itself lives in app/index.html.
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, nativeImage } = require('electron');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { autoUpdater } = require('electron-updater');
 
@@ -45,6 +47,26 @@ app.whenReady().then(() => {
   }
 });
 ipcMain.handle('version', () => app.getVersion());
+// screenshot of the whole window for reports
+ipcMain.handle('capture', async () => (await win.webContents.capturePage()).toDataURL());
+ipcMain.handle('copy-image', (_e, dataUrl, text) => {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return false;
+  clipboard.write({ image: nativeImage.createFromDataURL(dataUrl), text: String(text || '') });
+  return true;
+});
+// last lines of the newest Minecraft log of the Nomad project, if it is recent
+ipcMain.handle('log-tail', () => {
+  const base = path.join(os.homedir(), 'source', 'nomad');
+  const files = [path.join(base, 'logs', 'run-client.log'), path.join(base, 'runs', 'client', 'logs', 'latest.log'), path.join(base, 'run', 'logs', 'latest.log')];
+  let best = null;
+  for (const f of files) { try { const st = fs.statSync(f); if (!best || st.mtimeMs > best.t) best = { f, t: st.mtimeMs }; } catch (e) {} }
+  if (!best || Date.now() - best.t > 6 * 3600 * 1000) return '';
+  try {
+    const buf = fs.readFileSync(best.f);
+    const text = buf[0] === 0xff && buf[1] === 0xfe ? buf.slice(2).toString('utf16le') : buf.toString('utf8');
+    return text.split(/\r?\n/).slice(-200).join('\n');
+  } catch (e) { return ''; }
+});
 ipcMain.on('restart', () => autoUpdater.quitAndInstall(true, true)); // silent install, then start again
 ipcMain.on('check', () => {
   if (!app.isPackaged) { send('dev'); return; }
