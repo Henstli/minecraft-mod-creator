@@ -1,8 +1,8 @@
 {
-  "name": "nomad-scanner",
-  "productName": "Nomad Planet Scanner",
-  "version": "1.0.0",
-  "description": "Preview planets of the Nomad Minecraft mod and explore them together live.",
+  "name": "minecraft-mod-creator",
+  "productName": "MMC - Minecraft MOD Creator",
+  "version": "1.0.1",
+  "description": "MMC - Minecraft MOD Creator: tools for the Nomad modpack, starting with a live planet scanner.",
   "main": "main.js",
   "author": "Henstli",
   "license": "UNLICENSED",
@@ -21,11 +21,43 @@
   },
   "build": {
     "appId": "com.henstli.nomadscanner",
-    "productName": "Nomad Planet Scanner",
-    "files": ["main.js", "preload.js", "app/**/*", "node_modules/**/*", "package.json"],
-    "directories": { "buildResources": "build", "output": "dist" },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
-    "nsis": { "oneClick": true, "perMachine": false, "shortcutName": "Nomad Planet Scanner", "createDesktopShortcut": true },
-    "publish": [{ "provider": "github", "owner": "Henstli", "repo": "minecraft-mod-creator", "releaseType": "release" }]
+    "productName": "MMC - Minecraft MOD Creator",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "MMC - Minecraft MOD Creator",
+      "createDesktopShortcut": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Henstli",
+        "repo": "minecraft-mod-creator",
+        "releaseType": "release"
+      }
+    ],
+    "artifactName": "MMC-Setup-${version}.${ext}"
   }
 }

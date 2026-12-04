@@ -1,6 +1,6 @@
-# Nomad Planet Scanner
+# MMC - Minecraft MOD Creator
 
-Desktop app for previewing planets of the **Nomad** Minecraft mod without starting the game,
+Desktop app for the Nomad modpack. First tool: a planet scanner for previewing planets of the **Nomad** Minecraft mod without starting the game,
 and exploring them together live.
 
 - 3D surface and planet map, computed with the same maths as the mod (terrain, biomes, colours, alien flora)
@@ -9,7 +9,7 @@ and exploring them together live.
 - updates itself from GitHub Releases
 
 ## Install
-Download `Nomad-Planet-Scanner-Setup-x.y.z.exe` from the latest release and run it.
+Download `MMC-Setup-x.y.z.exe` from the latest release and run it.
 Windows may warn about an unknown publisher (the app is not code-signed): click **More info → Run anyway**.
 
 ## Release a new version
