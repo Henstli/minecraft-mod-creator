@@ -1,4 +1,4 @@
-// MMC - Minecraft MOD Creator – desktop shell. The page itself lives in app/index.html.
+// MOD - Minecraft MOD Creator – desktop shell. The page itself lives in app/index.html.
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 const { autoUpdater } = require('electron-updater');
@@ -9,7 +9,7 @@ function send(state, info) { if (win && !win.isDestroyed()) win.webContents.send
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 900, minHeight: 600,
-    backgroundColor: '#07090f', title: 'MMC - Minecraft MOD Creator', autoHideMenuBar: true,
+    backgroundColor: '#07090f', title: 'MOD - Minecraft MOD Creator', autoHideMenuBar: true,
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });

@@ -1,4 +1,4 @@
-# MMC - Minecraft MOD Creator
+# MOD - Minecraft MOD Creator
 
 Desktop app for the Nomad modpack. First tool: a planet scanner for previewing planets of the **Nomad** Minecraft mod without starting the game,
 and exploring them together live.
@@ -9,7 +9,7 @@ and exploring them together live.
 - updates itself from GitHub Releases
 
 ## Install
-Download `MMC-Setup-x.y.z.exe` from the latest release and run it.
+Download `MOD-Setup-x.y.z.exe` from the latest release and run it.
 Windows may warn about an unknown publisher (the app is not code-signed): click **More info → Run anyway**.
 
 ## Release a new version

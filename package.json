@@ -1,8 +1,8 @@
 {
   "name": "minecraft-mod-creator",
-  "productName": "MMC - Minecraft MOD Creator",
-  "version": "1.0.1",
-  "description": "MMC - Minecraft MOD Creator: tools for the Nomad modpack, starting with a live planet scanner.",
+  "productName": "MOD - Minecraft MOD Creator",
+  "version": "1.0.2",
+  "description": "MOD - Minecraft MOD Creator: tools for the Nomad modpack, starting with a live planet scanner.",
   "main": "main.js",
   "author": "Henstli",
   "license": "UNLICENSED",
@@ -21,7 +21,7 @@
   },
   "build": {
     "appId": "com.henstli.nomadscanner",
-    "productName": "MMC - Minecraft MOD Creator",
+    "productName": "MOD - Minecraft MOD Creator",
     "files": [
       "main.js",
       "preload.js",
@@ -47,7 +47,7 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "shortcutName": "MMC - Minecraft MOD Creator",
+      "shortcutName": "MOD - Minecraft MOD Creator",
       "createDesktopShortcut": true
     },
     "publish": [
@@ -58,6 +58,6 @@
         "releaseType": "release"
       }
     ],
-    "artifactName": "MMC-Setup-${version}.${ext}"
+    "artifactName": "MOD-Setup-${version}.${ext}"
   }
 }
