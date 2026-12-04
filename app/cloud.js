@@ -79,36 +79,72 @@
 
   // ---------------- room (presence over a Supabase Realtime channel) ----------------
   function makeRoom(sb, team, name) {
+    // Presence (rate limited by Supabase) carries only slow state: who, planet, follow.
+    // Fast state (camera, map cursor) goes as broadcast messages, a few per second at most.
+    const FAST = ['cam', 'map'];
     const peer = uid.slice(0, 8) + Math.random().toString(36).slice(2, 8);
     const ch = sb.channel('nomad-' + team, { config: { presence: { key: peer }, broadcast: { self: false } } });
-    let mine = {}, list = [], peerFns = [], connFns = [], connected = false, timer = 0, lastSent = 0;
+    let slow = {}, fast = {}, list = [], peerFns = [], connFns = [], connected = false, shown = false, dropTimer = 0;
+    let slowTimer = 0, lastSlow = 0, slowJson = '', fastTimer = 0, lastFast = 0, fastJson = '', rebuildQueued = false;
+    const others = {}; // peer -> latest fast state
+    const mine = () => ({ ...slow, ...fast });
     const build = () => {
-      const st = ch.presenceState(), out = [];
+      rebuildQueued = false;
+      const st = ch.presenceState(), out = [], alive = new Set();
       for (const [key, metas] of Object.entries(st)) {
-        const m = metas[metas.length - 1] || {}; if (typeof m.uid === 'string') { names[m.uid] = String(m.name || '').slice(0, 30); colors[m.uid] = String(m.color || ''); }
-        const p = key === peer ? mine : (m.p && typeof m.p === 'object' ? m.p : {});
+        const m = metas[metas.length - 1] || {}; alive.add(key);
+        if (typeof m.uid === 'string') { names[m.uid] = String(m.name || '').slice(0, 30); colors[m.uid] = String(m.color || ''); }
+        const p = key === peer ? mine() : { ...(m.p && typeof m.p === 'object' ? m.p : {}), ...(others[key] || {}) };
         out.push(Object.freeze({ peer: key, by: typeof m.uid === 'string' ? m.uid : null, isMe: key === peer, sameTab: key === peer, kind: 'viewer', guest: false, presence: p, updatedAt: Date.now() }));
       }
-      if (!out.some(p => p.sameTab)) out.push(Object.freeze({ peer, by: uid, isMe: true, sameTab: true, kind: 'viewer', guest: false, presence: mine, updatedAt: Date.now() }));
+      for (const k of Object.keys(others)) if (!alive.has(k)) delete others[k];
+      if (!out.some(p => p.sameTab)) out.push(Object.freeze({ peer, by: uid, isMe: true, sameTab: true, kind: 'viewer', guest: false, presence: mine(), updatedAt: Date.now() }));
       list = Object.freeze(out);
       for (const f of peerFns) f({ peers: list, joined: [], left: [], updated: [] });
     };
-    const flush = () => { timer = 0; lastSent = Date.now(); if (connected) ch.track({ uid, name, color: colors[uid], p: mine }).catch(() => {}); };
-    ch.on('presence', { event: 'sync' }, build)
+    const queueBuild = () => { if (!rebuildQueued) { rebuildQueued = true; requestAnimationFrame(build); } };
+    const sendSlow = () => {
+      slowTimer = 0; if (!connected) return;
+      const j = JSON.stringify(slow); if (j === slowJson) return;
+      slowJson = j; lastSlow = Date.now();
+      ch.track({ uid, name, color: colors[uid], p: slow }).catch(() => { slowJson = ''; });
+    };
+    const sendFast = () => {
+      fastTimer = 0; if (!connected) return;
+      const j = JSON.stringify(fast); if (j === fastJson) return;
+      fastJson = j; lastFast = Date.now();
+      ch.send({ type: 'broadcast', event: 'fast', payload: { peer, s: fast } }).catch(() => {});
+    };
+    const setConn = c => {
+      connected = c;
+      if (c) { clearTimeout(dropTimer); slowJson = ''; fastJson = ''; sendSlow(); sendFast(); if (!shown) { shown = true; for (const f of connFns) f(true); } }
+      else if (shown && !dropTimer) dropTimer = setTimeout(() => { dropTimer = 0; if (!connected) { shown = false; for (const f of connFns) f(false); } }, 4000); // ignore short reconnects
+    };
+    ch.on('presence', { event: 'sync' }, queueBuild)
+      .on('broadcast', { event: 'fast' }, ({ payload }) => {
+        if (!payload || typeof payload.peer !== 'string' || !payload.s || typeof payload.s !== 'object') return;
+        others[payload.peer] = { cam: payload.s.cam, map: payload.s.map }; queueBuild();
+      })
       .on('broadcast', { event: 'planets' }, () => { for (const f of planetFns) f(); })
       .subscribe(status => {
-        const c = status === 'SUBSCRIBED'; if (c !== connected) { connected = c; for (const f of connFns) f(c); if (c) flush(); }
+        if (status === 'SUBSCRIBED') setConn(true);
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { connected = false; setConn(false); }
       });
     window.__nomadChannel = ch;
     return {
       presence: async patch => {
-        for (const [k, v] of Object.entries(patch)) { if (v === null) delete mine[k]; else mine[k] = v; }
-        mine = { ...mine };
-        if (!timer) timer = setTimeout(flush, Math.max(0, 180 - (Date.now() - lastSent)));
+        let s = false, f = false;
+        for (const [k, v] of Object.entries(patch)) {
+          const tgt = FAST.includes(k) ? fast : slow; if (FAST.includes(k)) f = true; else s = true;
+          if (v === null) delete tgt[k]; else tgt[k] = v;
+        }
+        if (s && !slowTimer) slowTimer = setTimeout(sendSlow, Math.max(0, 1000 - (Date.now() - lastSlow)));   // max 1 presence update / s
+        if (f && !fastTimer) fastTimer = setTimeout(sendFast, Math.max(0, 250 - (Date.now() - lastFast)));    // max 4 camera updates / s
+        queueBuild();
       },
       onPeers: (fn) => { peerFns.push(fn); setTimeout(build, 0); return () => { peerFns = peerFns.filter(f => f !== fn); }; },
       peers: () => list,
-      onConnection: fn => { connFns.push(fn); setTimeout(() => fn(connected), 0); return () => { connFns = connFns.filter(f => f !== fn); }; },
+      onConnection: fn => { connFns.push(fn); setTimeout(() => fn(shown), 0); return () => { connFns = connFns.filter(f => f !== fn); }; },
       connected: () => connected
     };
   }
