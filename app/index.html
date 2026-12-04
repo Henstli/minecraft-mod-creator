@@ -575,7 +575,8 @@ function rebuildMesh(recenter){if(!W)return;for(const m of meshes){scene.remove(
  if(night){const sp=[];for(let i=0;i<900;i++){const u=Math.random()*2*Math.PI,v=Math.random()*0.45*Math.PI,R=700;sp.push(R*Math.cos(v)*Math.cos(u),R*Math.sin(v)+40,R*Math.cos(v)*Math.sin(u));}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,fog:false}));scene.add(stars);}
  if(recenter){const cy=cnt?sumY/cnt:70;controls.target.set(0,cy,0);camera.position.set(W.n*0.75,cy+W.n*0.55,W.n*0.75);controls.update();}}
-(function loop(){requestAnimationFrame(loop);if(S.tab==='3d'){followCam();controls.update();renderer.render(scene,camera);sendCam();}})();
+let lastMapDraw=0;
+(function loop(){requestAnimationFrame(loop);if(S.tab==='map'&&mapImg&&performance.now()-lastMapDraw>200){lastMapDraw=performance.now();drawRect();}if(S.tab==='3d'){followCam();controls.update();renderer.render(scene,camera);sendCam();}})();
 
 // ---- map
 function setTab(t){S.tab=t;$('t3d').classList.toggle('on',t==='3d');$('tmap').classList.toggle('on',t==='map');
@@ -598,8 +599,15 @@ function drawMap(){const cv=$('map'),ctx=cv.getContext('2d'),N=512,z=S.zoom,x0=S
  cv.onclick=e=>{const r=cv.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*N,py=(e.clientY-r.top)/r.height*N;
   S.cx=Math.round(x0+px*z);S.cz=Math.round(z0+py*z);S.v=Date.now();pushPl();renderCard();drawRect();build3d();save();};}
 function drawRect(){if(!mapImg)return;const cv=$('map'),ctx=cv.getContext('2d'),N=512,z=S.zoom;ctx.putImageData(mapImg,0,0);
- for(const p of livePeers()){const q=p.presence.pl;if(!q||!samePlanet(q))continue;const pw=q.size/z;ctx.strokeStyle=p.color;ctx.lineWidth=2;ctx.strokeRect(N/2-pw/2+(q.cx-mc.x)/z,N/2-pw/2+(q.cz-mc.z)/z,pw,pw);
-  const m=p.presence.map;if(Array.isArray(m)){ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(N/2+(m[0]-mc.x)/z,N/2+(m[1]-mc.z)/z,5,0,7);ctx.fill();}}
+ const eyes=[];
+ for(const p of livePeers()){const q=p.presence.pl;if(!q||!samePlanet(q))continue;const pw=q.size/z;ctx.strokeStyle=p.color;ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.strokeRect(N/2-pw/2+(q.cx-mc.x)/z,N/2-pw/2+(q.cz-mc.z)/z,pw,pw);ctx.setLineDash([]);
+  const m=p.presence.map;if(Array.isArray(m)&&m.every(Number.isFinite)){ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(N/2+(m[0]-mc.x)/z,N/2+(m[1]-mc.z)/z,4,0,7);ctx.fill();}
+  const c=p.presence.cam;if(Array.isArray(c)&&c.length===6&&c.every(Number.isFinite))eyes.push([q.cx+c[0],q.cz+c[2],q.cx+c[3],q.cz+c[5],p.color,names[p.by]||'Kamarád']);}
+ eyes.push([S.cx+camera.position.x,S.cz+camera.position.z,S.cx+controls.target.x,S.cz+controls.target.z,me?.color||'#ffffff',(me?.name||'Ty')+' (ty)']);
+ for(const [ex,ez,tx,tz,col,label] of eyes){const x=N/2+(ex-mc.x)/z,y=N/2+(ez-mc.z)/z,a=Math.atan2(tz-ez,tx-ex);
+  ctx.fillStyle=col;ctx.globalAlpha=0.28;ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,34,a-0.45,a+0.45);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+  ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#000';ctx.stroke();
+  ctx.font='600 13px "IBM Plex Sans",sans-serif';const tw=ctx.measureText(label).width;ctx.fillStyle='#000b';ctx.fillRect(x+10,y-22,tw+10,18);ctx.fillStyle='#fff';ctx.fillText(label,x+15,y-9);}
  const w=S.size/z;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(N/2-w/2+(S.cx-(mapCenter().x))/z,N/2-w/2+(S.cz-mapCenter().z)/z,w,w);}
 let mc={x:0,z:0};const mapCenter=()=>mc;
 const _draw=drawMap;drawMap=function(){mc={x:S.cx,z:S.cz};_draw();};
