@@ -48,6 +48,7 @@ async function ensureLatest(){if(!app?.syncStatus)return;$('dvRun').disabled=tru
  if(s.behind){addLine('sync','▶ Na GitHubu je novější verze – stahuji '+s.behind+' souborů…');const r=await app.syncPull(false);
   if(!r.ok){addLine('sync','✗ '+r.error);M().toast('Novinky se nepodařilo stáhnout: '+r.error);}else addLine('sync','✓ Staženo '+(r.downloaded+r.removed)+' souborů');}
  else addLine('sync','✓ Máš nejnovější verzi ('+s.remote.message+')');
+ await applyShared();
  const left=(s.conflict||[]).length;if(left){addLine('sync','! '+left+' souborů máš jinak než na GitHubu – nechávám tvoje.');M().toast(left+' souborů máš jinak než na GitHubu – víc ve Společném projektu');}
  refreshSync(true);}
 $('dvRun').onclick=async()=>{await ensureLatest();if(await start('client')){mcState='starting';devUi();}else devUi();};
@@ -76,14 +77,29 @@ async function refreshSync(quiet){if(!app?.syncStatus){$('syncState').textConten
   if(seenCommit!==s.remote.commit&&!quiet&&M()?.state.tab!=='dev')M().toast('Do modu přibyly novinky – Vývoj → Stáhnout novinky');}
  else{$('syncDot').className='stdot ok';$('syncState').textContent='Máš nejnovější verzi · '+s.remote.message+' · '+when(Date.parse(s.remote.date));$('syncPull').disabled=true;}
  seenCommit=s.remote.commit;
- if(s.mine?.length){$('syncMine').hidden=false;$('syncMine').textContent=(s.mine.length===1?'1 tvoje úprava čeká':s.mine.length+' tvých úprav čeká')+', až ji Claude zapíše do společného projektu. Do té doby ji stahování nepřepíše.';}
+ if(s.mine?.length){$('syncMine').hidden=false;$('syncMine').textContent=(s.mine.length===1?'1 tvoje úprava čeká':s.mine.length+' tvých úprav čeká')+' na zapsání na GitHub (u vás obou už platí, stahování ji nepřepíše).';}
  if(s.conflict?.length){$('syncConf').hidden=false;forceSure=false;$('syncForce').textContent='Přepsat je verzí ze společného projektu';
   $('syncConfT').textContent=`${s.conflict.length===1?'1 soubor máš':s.conflict.length+' souborů máš'} změněných jinak než ve společném projektu, proto je nepřepisuji: ${s.conflict.slice(0,4).map(f=>f.split('/').pop()).join(', ')}${s.conflict.length>4?'…':''}`;}}
-async function pull(force){syncBusy=true;$('syncPull').disabled=true;$('syncPull').textContent='Stahuji…';addLine('sync','▶ Stahuji novinky ze společného projektu…');
+async function pull(force){await applyShared();syncBusy=true;$('syncPull').disabled=true;$('syncPull').textContent='Stahuji…';addLine('sync','▶ Stahuji novinky ze společného projektu…');
  const r=await app.syncPull(force);syncBusy=false;$('syncPull').textContent='Stáhnout novinky';
  if(!r.ok){M().toast(r.error);addLine('sync','✗ '+r.error);}
  else{const n=r.downloaded+r.removed;addLine('sync','✓ Hotovo – '+(n?n+' souborů':'nic nového'));M().toast(n?'Staženo – projeví se při dalším spuštění Minecraftu':'Nic nového');}
  refreshSync(true);refreshStatus();}
+// edits saved in the app by anyone in the team: written into this project immediately (Supabase), long before Claude puts them on GitHub
+let applying=false;
+async function applyShared(){const c=window.nomadCloud;if(!c?.sb||!app?.sharedApply||applying)return 0;applying=true;
+ try{const {data,error}=await c.sb.from('nomad_changes').select('id,path,content,author,by_id,created_at').eq('team',c.team).eq('status','ceka').order('created_at',{ascending:true}).limit(300);
+  if(error||!data?.length)return 0;
+  const latest={};for(const r of data)latest[r.path]=r;let n=0;const del=data.filter(x=>latest[x.path].id!==x.id).map(x=>x.id);
+  for(const r of Object.values(latest)){const res=await app.sharedApply(r.path,r.content);if(res?.error)continue;
+   if(res.written){n++;addLine('sync','↓ '+(r.by_id===c.uid?'Tvoje úprava':(r.author||'Kamarád'))+': '+r.path.split('/').slice(-2).join('/'));}
+   if(res.committed)del.push(r.id);}
+  if(del.length)await c.sb.from('nomad_changes').delete().in('id',del);
+  if(n){M().toast(n===1?'Přišla úprava od kamaráda – už ji máš':'Přišlo '+n+' úprav od kamaráda – už je máš');biomes=[];if(M()?.state.tab==='content')loadBiomes();}
+  return n;}catch(e){return 0;}finally{applying=false;}}
+window.modApplyShared=applyShared;
+function hookChanges(){const ch=window.__nomadChannel;if(ch&&!ch.__chg){ch.__chg=1;ch.on('broadcast',{event:'changes'},()=>applyShared());}}
+setInterval(hookChanges,3000);
 $('syncPull').onclick=()=>pull(false);
 $('syncForce').onclick=()=>{if(!forceSure){forceSure=true;$('syncForce').textContent='Opravdu? Tvoje změny v nich zmizí';return;}pull(true);};
 $('syncClone').onclick=async()=>{syncBusy=true;$('syncClone').disabled=true;$('syncClone').textContent='Stahuji…';addLine('sync','▶ Stahuji celý projekt…');
@@ -131,10 +147,10 @@ function renderSide(){const j=draft,cr=(j.spawners?.creature)||[];
  $('bReset').onclick=()=>{draft=JSON.parse(JSON.stringify(cur.json));renderBiome();};
  $('bSave').onclick=async()=>{const r=await app.saveBiome(cur.arch,cur.name,draft);if(r.error)return M().toast('Nejde uložit: '+r.error);cur.json=JSON.parse(JSON.stringify(draft));renderList();renderSide();
   const c=window.nomadCloud;let shared=false;
-  if(c?.sb&&r.path){const {error}=await c.sb.from('nomad_changes').insert({team:c.team,path:r.path,content:r.content,base:r.base||'',author:c.name||'',by_id:c.uid||''});shared=!error;}
-  M().toast(shared?'Uloženo – u tebe hned, kamarádovi až to Claude zapíše do projektu':'Uloženo do modu (sdílení se nepovedlo)');refreshSync(true);};
+  if(c?.sb&&r.path){const {error}=await c.sb.from('nomad_changes').insert({team:c.team,path:r.path,content:r.content,base:r.base||'',author:c.name||'',by_id:c.uid||''});shared=!error;if(shared)window.__nomadChannel?.send({type:'broadcast',event:'changes',payload:{}}).catch(()=>{});}
+  M().toast(shared?'Uloženo – u tebe i u kamaráda':'Uloženo jen u tebe (sdílení se nepovedlo)');refreshSync(true);};
  $('wishSend').onclick=()=>{const t=$('wish').value.trim();if(!t)return M().toast('Napiš, co by sis přál');M().openReport({kind:'napad',body:`[Biom ${cur.arch}/${cur.name}] ${t}`});};}
 window.onModTab=t=>{if(t==='dev'){refreshStatus();refreshSync(true);renderLog();}if(t==='content'&&!biomes.length)loadBiomes();};
 setInterval(()=>{if(M()?.state.tab==='dev')refreshStatus();},15000);
-setTimeout(()=>refreshSync(false),4000);setInterval(()=>refreshSync(false),10*60*1000);
+setTimeout(async()=>{await refreshSync(false);applyShared();},4000);setInterval(async()=>{await refreshSync(false);applyShared();},10*60*1000);setInterval(()=>applyShared(),60*1000);
 }

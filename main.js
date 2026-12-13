@@ -190,11 +190,13 @@ function readMan(dir) { try { const m = JSON.parse(fs.readFileSync(manFile(dir),
 function writeMan(dir, m) { fs.writeFileSync(manFile(dir), JSON.stringify(m, null, 1)); }
 const toLocal = (dir, p) => path.join(dir, ...p.split('/'));
 
+let lastRemoteFiles = null; // newest known file hashes on GitHub
 async function remoteState() {
   const head = await gh('/commits/main');
   const tree = await gh('/git/trees/' + head.commit.tree.sha + '?recursive=1');
   const files = {};
   for (const e of tree.tree || []) if (e.type === 'blob' && e.mode !== '120000' && SAFE_PATH(e.path)) files[e.path] = e.sha;
+  lastRemoteFiles = files;
   return { commit: head.sha, message: head.commit.message.split('\n')[0], date: head.commit.committer.date, files };
 }
 function plan(dir, remote, man) {
@@ -291,4 +293,19 @@ ipcMain.handle('java-install', () => {
   if (process.platform !== 'win32') return { ok: false, error: 'Jen na Windows' };
   if (javaHome()) return { ok: false, error: 'Java 21 už je nainstalovaná' };
   return runTask('java', cmdExe(), ['/d', '/s', '/c', 'winget install --id EclipseAdoptium.Temurin.21.JDK -e --accept-source-agreements --accept-package-agreements'], os.homedir());
+});
+
+// an edit someone saved in the app (stored in Supabase until Claude writes it into GitHub): write it here too, right away
+const SHARED_PATH = p => SAFE_PATH(p) && /^src\/main\/resources\/[a-z0-9_\/.-]+\.json$/.test(p);
+ipcMain.handle('shared-apply', (_e, rel, content) => {
+  const dir = projectDir();
+  if (!synced(dir) || !SHARED_PATH(rel) || typeof content !== 'string' || content.length > 200000) return { error: 'Neplatná úprava' };
+  const buf = Buffer.from(content, 'utf8'), sha = blobSha(buf);
+  const committed = !!(lastRemoteFiles && lastRemoteFiles[rel] === sha);
+  const file = toLocal(dir, rel);
+  if (localSha(file) === sha) return { written: false, committed };
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.mod-tmp', buf); fs.renameSync(file + '.mod-tmp', file); }
+  catch (e) { return { error: e.message }; }
+  if (!committed) markOwn(rel);
+  return { written: true, committed };
 });

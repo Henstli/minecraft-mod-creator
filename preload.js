@@ -20,5 +20,6 @@ contextBridge.exposeInMainWorld('nomadApp', {
   syncPull: force => ipcRenderer.invoke('sync-pull', !!force),
   syncClone: () => ipcRenderer.invoke('sync-clone'),
   onSyncProgress: fn => ipcRenderer.on('sync-progress', (_e, d) => fn(d)),
-  javaInstall: () => ipcRenderer.invoke('java-install')
+  javaInstall: () => ipcRenderer.invoke('java-install'),
+  sharedApply: (rel, content) => ipcRenderer.invoke('shared-apply', rel, content)
 });
